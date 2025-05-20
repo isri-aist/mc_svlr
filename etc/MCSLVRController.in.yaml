@@ -30,27 +30,43 @@ constraints:
 collisions:
 - type: collision
   useMinimal: true
-# Initial set of contacts
-contacts:
-- r2: ground
-  r1Surface: LeftFoot
-  r2Surface: AllGround
-- r2: ground
-  r1Surface: RightFoot
-  r2Surface: AllGround
 
 # Some options for a specific robot
-jvrc1:
+ur10:
   posture:
     stiffness: 1
-    weight: 10
-  ff:
-    stiffness: 2
-    weight: 100
+    damping: 30
+    weight: 1
+
 # Implement some additional text states
-states: {}
+states: 
+  SVLR::InitialPose:
+    base: MetaTasks
+    tasks:
+      InitialPoseMove:
+        type: body6d
+        frame: wrist_3_link
+        dimWeight: [1000, 1000, 1000, 100, 100, 100]
+        damping: 30
+        stiffness: 1
+        orientation: [0.01, 0.78, -0.63, 0.01]
+        position: [0.33, 0.60, 0.47]
+        completion:
+          eval: 2e-3
+
+  SVLR::MoveGripper:
+    base: MoveGripper
+    topic: "/ur_controller/gripperCmd"
+
+  SVLR::Actions:
+    base: SVLRAction
+    actions_topic: "/actions_topic"
+    gripper_topic: "/ur_controller/gripperCmd"
+
 # Transitions map
 transitions:
-- [MCSLVRController_Initial, OK, MCSLVRController_Initial, Strict]
+- [SVLR::InitialPose, OK, SVLR::Actions, Auto]
+- [SVLR::Actions, ActionsDone, SVLR::InitialPose, Auto]
+
 # Initial state
-init: MCSLVRController_Initial
+init: SVLR::InitialPose

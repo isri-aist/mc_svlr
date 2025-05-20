@@ -1,3 +1,3 @@
-#include "MCSLVRController.h"
+#include "MCSVLRController.h"
 
-CONTROLLER_CONSTRUCTOR("MCSLVRController", MCSLVRController)
+CONTROLLER_CONSTRUCTOR("MCSVLRController", MCSVLRController)

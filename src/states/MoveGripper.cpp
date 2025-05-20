@@ -1,6 +1,6 @@
 #include "MoveGripper.h"
 
-#include "../MCSLVRController.h"
+#include "../MCSVLRController.h"
 #include <mc_rtc/gui/Button.h>
 #include <mc_rtc/gui/NumberInput.h>
 #include <mc_rtc/gui/NumberSlider.h>
@@ -14,7 +14,7 @@ void MoveGripper::configure(const mc_rtc::Configuration &config) {
 }
 
 void MoveGripper::start(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
   nh = mc_rtc::ROSBridge::get_node_handle();
   cmd_pub_ = nh->advertise<std_msgs::Int16>(topic_, 1000);
 
@@ -44,7 +44,7 @@ void MoveGripper::start(mc_control::fsm::Controller &ctl_) {
 }
 
 bool MoveGripper::run(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
 
   if (!output().empty())
     return true;
@@ -53,7 +53,7 @@ bool MoveGripper::run(mc_control::fsm::Controller &ctl_) {
 }
 
 void MoveGripper::teardown(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
   if (pub_thread_.joinable())
     pub_thread_.join();
   cmd_pub_.shutdown();

@@ -5,9 +5,9 @@
 
 #include "api.h"
 
-struct MCSLVRController_DLLAPI MCSLVRController : public mc_control::fsm::Controller
+struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Controller
 {
-  MCSLVRController(mc_rbdyn::RobotModulePtr rm, double dt, const mc_rtc::Configuration & config);
+  MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const mc_rtc::Configuration & config);
 
   bool run() override;
 

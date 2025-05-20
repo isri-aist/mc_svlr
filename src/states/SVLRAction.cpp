@@ -1,6 +1,6 @@
 #include "SVLRAction.h"
 
-#include "../MCSLVRController.h"
+#include "../MCSVLRController.h"
 #include "std_msgs/Int16.h"
 #include <chrono>
 #include <mc_rtc/logging.h>
@@ -27,7 +27,7 @@ void SVLRAction::configure(const mc_rtc::Configuration &config) {
 }
 
 void SVLRAction::start(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
   nh = mc_rtc::ROSBridge::get_node_handle();
 
   if (nh == nullptr) {
@@ -67,7 +67,7 @@ void SVLRAction::start(mc_control::fsm::Controller &ctl_) {
 }
 
 bool SVLRAction::run(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
 
   if (running_actions_) {
     if (action_counter_ < actions_.actions.size()) {
@@ -120,7 +120,7 @@ bool SVLRAction::run(mc_control::fsm::Controller &ctl_) {
 }
 
 void SVLRAction::teardown(mc_control::fsm::Controller &ctl_) {
-  auto &ctl = static_cast<MCSLVRController &>(ctl_);
+  auto &ctl = static_cast<MCSVLRController &>(ctl_);
   running_actions_ = false;
   action_counter_ = 0;
 

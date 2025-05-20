@@ -1,0 +1,72 @@
+---
+# If true, the FSM transitions are managed by an external tool
+Managed: false
+# If true and the FSM is self-managed, transitions should be triggered
+StepByStep: true
+# Change idle behaviour, if true the state is kept until transition,
+# otherwise the FSM holds the last state until transition
+IdleKeepState: false
+# Where to look for state libraries
+StatesLibraries:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@"
+# Where to look for state files
+StatesFiles:
+- "@MC_STATES_DEFAULT_RUNTIME_INSTALL_PREFIX@/data"
+- "@MC_STATES_RUNTIME_INSTALL_PREFIX@/data"
+# If true, state factory will be more verbose
+VerboseStateFactory: false
+# Additional robots to load
+robots:
+  ground:
+    module: env/ground
+# General constraints, always on
+constraints:
+- type: contact
+- type: dynamics
+  damper: [0.1, 0.01, 0.5]
+- type: compoundJoint
+# Collision constraint
+collisions:
+- type: collision
+  useMinimal: true
+
+# Some options for a specific robot
+ur10:
+  posture:
+    stiffness: 1
+    damping: 30
+    weight: 1
+
+# Implement some additional text states
+states: 
+  SVLR::InitialPose:
+    base: MetaTasks
+    tasks:
+      InitialPoseMove:
+        type: body6d
+        frame: wrist_3_link
+        dimWeight: [1000, 1000, 1000, 100, 100, 100]
+        damping: 30
+        stiffness: 1
+        orientation: [0.01, 0.78, -0.63, 0.01]
+        position: [0.33, 0.60, 0.47]
+        completion:
+          eval: 2e-3
+
+  SVLR::MoveGripper:
+    base: MoveGripper
+    topic: "/ur_controller/gripperCmd"
+
+  SVLR::Actions:
+    base: SVLRAction
+    actions_topic: "/actions_topic"
+    gripper_topic: "/ur_controller/gripperCmd"
+
+# Transitions map
+transitions:
+- [SVLR::InitialPose, OK, SVLR::Actions, Auto]
+- [SVLR::Actions, ActionsDone, SVLR::InitialPose, Auto]
+
+# Initial state
+init: SVLR::InitialPose

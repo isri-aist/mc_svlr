@@ -14,6 +14,17 @@ if(NOT TARGET mc_rtc::mc_control)
   find_package(mc_rtc REQUIRED)
 endif()
 
+find_package(catkin REQUIRED COMPONENTS
+  roscpp
+  std_msgs
+  geometry_msgs
+  svlr_msgs
+)
+
+include_directories(
+  ${catkin_INCLUDE_DIRS}
+)
+
 add_subdirectory(src)
 
 set(AROBASE "@")

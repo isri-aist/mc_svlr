@@ -14,7 +14,6 @@ if(NOT TARGET mc_rtc::mc_control)
   find_package(mc_rtc REQUIRED)
 endif()
 
-message("=========== ROS_VERSION : $ENV{ROS_VERSION}")
 if($ENV{ROS_VERSION} EQUAL 1)
   message(FATAL_ERROR "ROS 1 is not supported by this plugin")
 elseif($ENV{ROS_VERSION} EQUAL 2)

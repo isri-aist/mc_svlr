@@ -1,13 +1,17 @@
 #pragma once
 
-#include <ros/publisher.h>
-#include <ros/ros.h>
-#include <svlr_msgs/Actions.h>
-
-#include <mc_control/fsm/State.h>
+#include "std_msgs/msg/string.hpp"
 #include <mc_rtc_ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
+#include <svlr_msgs/msg/actions.hpp>
+#include <mc_control/fsm/State.h>
 #include <mc_tasks/EndEffectorTask.h>
 #include <thread>
+#include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/int16.hpp>
+#include <std_msgs/msg/empty.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <geometry_msgs/msg/pose.hpp>
 
 struct SVLRAction : mc_control::fsm::State {
   void configure(const mc_rtc::Configuration &config) override;
@@ -22,20 +26,22 @@ private:
   std::string actions_topic_;
   std::string gripper_topic_;
 
-  ros::Subscriber actions_sub_;
-  ros::Publisher gripper_cmd_pub;
-  ros::Publisher end_of_actions_pub;
-  std::shared_ptr<ros::NodeHandle> nh;
-  void actionsCallback(const svlr_msgs::ActionsConstPtr &msg);
+  rclcpp::Subscription<svlr_msgs::msg::Actions>::SharedPtr actions_sub_;
+  rclcpp::Publisher<std_msgs::msg::Int16>::SharedPtr gripper_cmd_pub;
+  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr end_of_actions_pub;
+  rclcpp::Node::SharedPtr node_;
+  void actionsCallback(const std::shared_ptr<const svlr_msgs::msg::Actions> msg);
+  svlr_msgs::msg::Actions actions_;
+
+  // void actionsCallback(const svlr_msgs::msg::Actions::SharedPtr &msg);
   std::thread _ros_thread;
 
-  sva::PTransformd geometryToPTransform(const geometry_msgs::Pose &pose);
+  sva::PTransformd geometryToPTransform(const geometry_msgs::msg::Pose &pose);
 
-  svlr_msgs::Actions actions_;
   std::mutex actions_mutex;
 
   std::shared_ptr<mc_tasks::EndEffectorTask> end_effector_task_;
-
+  rclcpp::executors::SingleThreadedExecutor::SharedPtr _executor;
   std::atomic<bool> running_actions_;
   std::atomic<bool> gripper_moved_;
   std::thread gripper_thread_;

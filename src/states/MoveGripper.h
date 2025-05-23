@@ -2,8 +2,9 @@
 
 #include <mc_control/fsm/State.h>
 #include <mc_rtc_ros/ros.h>
-
-#include <ros/ros.h>
+#include <rclcpp/rclcpp.hpp>
+#include <std_msgs/msg/int16.hpp>
+#include <svlr_msgs/msg/actions.hpp>
 #include <thread>
 
 struct MoveGripper : mc_control::fsm::State {
@@ -16,8 +17,8 @@ struct MoveGripper : mc_control::fsm::State {
   void teardown(mc_control::fsm::Controller &ctl) override;
 
 private:
-  ros::Publisher cmd_pub_;
-  std::shared_ptr<ros::NodeHandle> nh;
+  rclcpp::Publisher<std_msgs::msg::Int16>::SharedPtr cmd_pub_;
+  std::shared_ptr<rclcpp::Node> node_;
 
   std::thread pub_thread_;
 

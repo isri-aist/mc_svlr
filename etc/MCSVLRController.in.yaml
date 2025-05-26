@@ -47,8 +47,8 @@ states:
         type: body6d
         frame: wrist_3_link
         dimWeight: [1000, 1000, 1000, 100, 100, 100]
-        damping: 30
-        stiffness: 1
+        damping: 50
+        stiffness: 100
         orientation: [0.01, 0.78, -0.63, 0.01]
         position: [0.33, 0.60, 0.47]
         completion:

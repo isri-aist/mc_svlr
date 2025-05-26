@@ -58,8 +58,8 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
 
   end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(
     ctl.robot().frame("wrist_3_link"), 1, 1000);
-  end_effector_task_->positionTask->setGains(1, 30);
-  end_effector_task_->orientationTask->setGains(1, 30);
+  end_effector_task_->positionTask->setGains(ctl.stiffness_, ctl.damping_);
+  end_effector_task_->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
   ctl.solver().addTask(end_effector_task_);
 
   action_counter_ = 0;
@@ -145,6 +145,13 @@ void SVLRAction::actionsCallback(const std::shared_ptr<const svlr_msgs::msg::Act
     actions_ = *msg;
     running_actions_ = true;
   }
+}
+
+sva::PTransformd SVLRAction::geometryToPTransform(const geometry_msgs::msg::Pose & pose)
+{
+  Eigen::Quaterniond q(pose.orientation.w, pose.orientation.x, pose.orientation.y, pose.orientation.z);
+  Eigen::Vector3d p(pose.position.x, pose.position.y, pose.position.z);
+  return sva::PTransformd(q, p);
 }
 
 EXPORT_SINGLE_STATE("SVLRAction", SVLRAction)

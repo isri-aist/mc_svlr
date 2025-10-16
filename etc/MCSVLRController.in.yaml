@@ -20,23 +20,11 @@ VerboseStateFactory: false
 robots:
   ground:
     module: env/ground
-# General constraints, always on
-constraints:
-- type: contact
-- type: dynamics
-  damper: [0.1, 0.01, 0.5]
-- type: compoundJoint
+
 # Collision constraint
 collisions:
 - type: collision
   useMinimal: true
-
-# Some options for a specific robot
-# ur10:
-#   posture:
-#     stiffness: 1
-#     damping: 30
-#     weight: 1
 
 # Implement some additional text states
 states: 
@@ -52,7 +40,7 @@ states:
         orientation: [0.01, 0.78, -0.63, 0.01]
         position: [0.33, 0.60, 0.47]
         completion:
-          eval: 2e-3
+          eval: 2e-2
 
   SVLR::MoveGripper:
     base: MoveGripper
@@ -76,4 +64,5 @@ ObserverPipelines:
   observers:
     - type: Encoder
       config:
-        velocity: encoderVelocities
+      velocity: encoderFiniteDifferences
+      # velocity: encoderVelocities

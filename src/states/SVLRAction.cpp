@@ -124,7 +124,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
     }
 
     // position reached?
-    if ((ctl.robot().frame("wrist_3_link").position().translation() - gripper_pose_w.translation()).norm() < 4e-2 && new_target_.load() && !robot_finished_moving_.load() && gripper_idle_.load())
+    if ((ctl.robot().frame("wrist_3_link").position().translation() - gripper_pose_w.translation()).norm() < 8e-3 && new_target_.load() && !robot_finished_moving_.load() && gripper_idle_.load())
     {
       new_target_.store(false);
       end_of_actions_sent_.store(false);

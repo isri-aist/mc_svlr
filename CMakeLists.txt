@@ -14,9 +14,9 @@ if(NOT TARGET mc_rtc::mc_control)
   find_package(mc_rtc REQUIRED)
 endif()
 
-if($ENV{ROS_VERSION} EQUAL 1)
+if("$ENV{ROS_VERSION}" EQUAL 1)
   message(FATAL_ERROR "ROS 1 is not supported by this plugin")
-elseif($ENV{ROS_VERSION} EQUAL 2)
+elseif("$ENV{ROS_VERSION}" EQUAL 2)
   set(ROS_VERSION 2)
   find_package(ament_cmake REQUIRED)
   find_package(rclcpp REQUIRED)
@@ -24,22 +24,13 @@ elseif($ENV{ROS_VERSION} EQUAL 2)
   find_package(std_msgs REQUIRED)
   find_package(svlr_msgs REQUIRED)
 
-  # find_package(ament_cmake REQUIRED COMPONENTS
-  #   rclcpp
-  #   # std_msgs
-  #   geometry_msgs
-  #   # svlr_msgs
-  # )
+  # find_package(ament_cmake REQUIRED COMPONENTS rclcpp # std_msgs geometry_msgs
+  # # svlr_msgs )
 
-  # find_package(svlr_msgs REQUIRED)
-  # find_package(std_msgs REQUIRED)
-  # if(NOT svlr_msgs_FOUND)
-  #   message(FATAL_ERROR "svlr_msgs not found")
-  # else()
-  #   message(STATUS "svlr_msgs found")
-  #   message(STATUS "svlr_msgs_INCLUDE_DIRS: ${svlr_msgs_INCLUDE_DIRS}")
-  # endif()
-
+  # find_package(svlr_msgs REQUIRED) find_package(std_msgs REQUIRED) if(NOT
+  # svlr_msgs_FOUND) message(FATAL_ERROR "svlr_msgs not found") else()
+  # message(STATUS "svlr_msgs found") message(STATUS "svlr_msgs_INCLUDE_DIRS:
+  # ${svlr_msgs_INCLUDE_DIRS}") endif()
 
   include_directories(include)
 else()
@@ -49,6 +40,7 @@ endif()
 add_subdirectory(src)
 
 set(AROBASE "@")
-configure_file(etc/MCSVLRController.in.yaml "${CMAKE_CURRENT_BINARY_DIR}/etc/MCSVLRController.yaml")
-install(FILES "${CMAKE_CURRENT_BINARY_DIR}/etc/MCSVLRController.yaml" DESTINATION "${MC_CONTROLLER_RUNTIME_INSTALL_PREFIX}/etc")
-
+configure_file(etc/MCSVLRController.in.yaml
+               "${CMAKE_CURRENT_BINARY_DIR}/etc/MCSVLRController.yaml")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/etc/MCSVLRController.yaml"
+        DESTINATION "${MC_CONTROLLER_RUNTIME_INSTALL_PREFIX}/etc")

@@ -3,17 +3,17 @@
 #include "../MCSVLRController.h"
 #include "svlr_msgs/msg/actions.hpp"
 
-#include <chrono>
 #include <mc_rtc/logging.h>
-#include <Eigen/src/Geometry/Quaternion.h>
 #include <SpaceVecAlg/PTransform.h>
 #include <SpaceVecAlg/SpaceVecAlg>
+#include <Eigen/src/Geometry/Quaternion.h>
+#include <chrono>
 // #include <mc_tasks/EndEffectorTask.h>
 
 #include <memory>
 #include <mutex>
-#include <thread>
 #include <rclcpp/executors/single_threaded_executor.hpp>
+#include <thread>
 
 void SVLRAction::configure(const mc_rtc::Configuration & config)
 {
@@ -30,30 +30,33 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
   node_ = mc_rtc::ROSBridge::get_node_handle();
 
-  if (!node_) {
+  if(!node_)
+  {
     mc_rtc::log::error_and_throw("Failed to get node handle, please run roscore");
   }
 
   actions_sub_ = node_->create_subscription<svlr_msgs::msg::Actions>(
-    actions_topic_, 10,
-    std::bind(&SVLRAction::actionsCallback, this, std::placeholders::_1));
-  
+      actions_topic_, 10, std::bind(&SVLRAction::actionsCallback, this, std::placeholders::_1));
+
   gripper_cmd_pub = node_->create_publisher<std_msgs::msg::Int16>(gripper_topic_, 10);
   end_of_actions_pub = node_->create_publisher<std_msgs::msg::Bool>("/end_of_actions", 10);
 
   _executor = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
   _executor->add_node(node_);
-  _ros_thread = std::thread([this]() {
-    while (rclcpp::ok() && output().empty()) {
-      _executor->spin_some();
-      std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    }
-  });
+  _ros_thread = std::thread(
+      [this]()
+      {
+        while(rclcpp::ok() && output().empty())
+        {
+          _executor->spin_some();
+          std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+      });
 
-  if (!ctl.robot().hasFrame("wrist_3_link")) {
-    ctl.robot().makeFrame(
-      "robotiq_gripper", ctl.robot().frame("wrist_3_link"),
-      sva::PTransformd(Eigen::Matrix3d::Identity(), {0.0, 0.0, 0.230}));
+  if(!ctl.robot().hasFrame("wrist_3_link"))
+  {
+    ctl.robot().makeFrame("robotiq_gripper", ctl.robot().frame("wrist_3_link"),
+                          sva::PTransformd(Eigen::Matrix3d::Identity(), {0.0, 0.0, 0.230}));
   }
 
   // end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(
@@ -62,7 +65,8 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
   // end_effector_task_->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
   // ctl.solver().addTask(end_effector_task_);
 
-  ctl.compEETask = std::make_shared<mc_tasks::CompliantEndEffectorTask>("wrist_3_link", ctl.robots(), ctl.robot().robotIndex(), 1.0, 10000.0);
+  ctl.compEETask = std::make_shared<mc_tasks::CompliantEndEffectorTask>("wrist_3_link", ctl.robots(),
+                                                                        ctl.robot().robotIndex(), 1.0, 10000.0);
 
   ctl.compEETask->positionTask->setGains(ctl.stiffness_, ctl.damping_);
   ctl.compEETask->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
@@ -79,41 +83,50 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
 {
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
 
-  if (running_actions_) {
+  if(running_actions_)
+  {
     std::unique_lock<std::mutex> lock(actions_mutex);
-    if (action_counter_ < actions_.actions.size()) {
-      if (gripper_moved_) {
+    if(action_counter_ < actions_.actions.size())
+    {
+      if(gripper_moved_)
+      {
         gripper_pose_w = geometryToPTransform(actions_.actions[action_counter_].pose);
         ctl.compEETask->set_ef_pose(gripper_pose_w);
         gripper_moved_ = false;
       }
 
-      if ((ctl.robot().frame("wrist_3_link").position().translation() -
-           gripper_pose_w.translation())
-              .norm() < 4e-3) {
-        if (!gripper_thread_.joinable()) {
-          gripper_thread_ = std::thread([this]() {
-            gripper_cmd_pub->publish(actions_.actions[action_counter_].gripper_cmd);
-            std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-            gripper_moved_ = true;
-            action_counter_++;
-          });
-        } else {
+      if((ctl.robot().frame("wrist_3_link").position().translation() - gripper_pose_w.translation()).norm() < 4e-3)
+      {
+        if(!gripper_thread_.joinable())
+        {
+          gripper_thread_ = std::thread(
+              [this]()
+              {
+                gripper_cmd_pub->publish(actions_.actions[action_counter_].gripper_cmd);
+                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+                gripper_moved_ = true;
+                action_counter_++;
+              });
+        }
+        else
+        {
           gripper_thread_.join();
         }
 
-        mc_rtc::log::info("Gripper command: {}",
-                          actions_.actions[action_counter_].gripper_cmd.data);
+        mc_rtc::log::info("Gripper command: {}", actions_.actions[action_counter_].gripper_cmd.data);
         mc_rtc::log::info("Moving to the next pose {}", action_counter_);
       }
-
-    } else {
+    }
+    else
+    {
       running_actions_ = false;
-      std::thread t([this]() {
-        std_msgs::msg::Bool msg;
-        msg.data = true;
-        end_of_actions_pub->publish(msg);
-      });
+      std::thread t(
+          [this]()
+          {
+            std_msgs::msg::Bool msg;
+            msg.data = true;
+            end_of_actions_pub->publish(msg);
+          });
       t.join();
       output("ActionsDone");
       return true;
@@ -135,18 +148,21 @@ void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
 
   ctl.solver().removeTask(ctl.compEETask);
 
-  if (_ros_thread.joinable()) {
+  if(_ros_thread.joinable())
+  {
     _ros_thread.join();
   }
 
-  if (_executor && node_) {
+  if(_executor && node_)
+  {
     _executor->remove_node(node_);
   }
 }
 
 void SVLRAction::actionsCallback(const std::shared_ptr<const svlr_msgs::msg::Actions> msg)
 {
-  if (!running_actions_) {
+  if(!running_actions_)
+  {
     std::unique_lock<std::mutex> lock(actions_mutex);
     actions_ = *msg;
     running_actions_ = true;

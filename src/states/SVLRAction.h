@@ -1,26 +1,27 @@
 #pragma once
 
+#include <mc_control/fsm/State.h>
+#include <mc_tasks/EndEffectorTask.h>
+#include <geometry_msgs/msg/pose.hpp>
+#include <std_msgs/msg/bool.hpp>
+#include <std_msgs/msg/empty.hpp>
+#include <std_msgs/msg/int16.hpp>
+#include <std_msgs/msg/string.hpp>
+#include <svlr_msgs/msg/actions.hpp>
 #include "std_msgs/msg/string.hpp"
 #include <mc_rtc_ros/ros.h>
 #include <rclcpp/rclcpp.hpp>
-#include <svlr_msgs/msg/actions.hpp>
-#include <mc_control/fsm/State.h>
-#include <mc_tasks/EndEffectorTask.h>
 #include <thread>
-#include <std_msgs/msg/bool.hpp>
-#include <std_msgs/msg/int16.hpp>
-#include <std_msgs/msg/empty.hpp>
-#include <std_msgs/msg/string.hpp>
-#include <geometry_msgs/msg/pose.hpp>
 
-struct SVLRAction : mc_control::fsm::State {
-  void configure(const mc_rtc::Configuration &config) override;
+struct SVLRAction : mc_control::fsm::State
+{
+  void configure(const mc_rtc::Configuration & config) override;
 
-  void start(mc_control::fsm::Controller &ctl) override;
+  void start(mc_control::fsm::Controller & ctl) override;
 
-  bool run(mc_control::fsm::Controller &ctl) override;
+  bool run(mc_control::fsm::Controller & ctl) override;
 
-  void teardown(mc_control::fsm::Controller &ctl) override;
+  void teardown(mc_control::fsm::Controller & ctl) override;
 
 private:
   std::string actions_topic_;
@@ -36,7 +37,7 @@ private:
   // void actionsCallback(const svlr_msgs::msg::Actions::SharedPtr &msg);
   std::thread _ros_thread;
 
-  sva::PTransformd geometryToPTransform(const geometry_msgs::msg::Pose &pose);
+  sva::PTransformd geometryToPTransform(const geometry_msgs::msg::Pose & pose);
 
   std::mutex actions_mutex;
 

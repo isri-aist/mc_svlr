@@ -1,0 +1,61 @@
+{
+  "name": "mc_svlr",
+
+  // Published by .github/workflows/devcontainer-image.yaml on every push to
+  // main that touches .devcontainer/**. To build locally instead (e.g. while
+  // iterating on the Dockerfile), replace this with:
+  // "build": { "dockerfile": "Dockerfile" },
+  "image": "ghcr.io/mc-rtc/mc-rtc-superbuild:noble-devcontainer-latest",
+
+  // Persist the mc-rtc-superbuild checkout and its build/install output
+  // across container rebuilds, so rebuilding this devcontainer image doesn't
+  // force a multi-hour mc_rtc rebuild every time.
+  "mounts": [
+    "type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,consistency=cached",
+
+    // mc-rtc-superbuild
+    // TODO: "source=mc_svlr-superbuild,target=/home/vscode/superbuild,type=volume",
+    "source=${localWorkspaceFolder}/../superbuild,target=/home/vscode/superbuild,type=bind,consistency=cached",
+    // TODO: "source=mc_svlr-workspace,target=/home/vscode/workspace,type=volume",
+    "source=${localWorkspaceFolder}/../workspace,target=/home/vscode/workspace,type=bind,consistency=cached",
+
+    // svlr
+    // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
+    "source=${localWorkspaceFolder}/../svlr_tools,target=/home/vscode/svlr_tools,type=bind,consistency=cached",
+  ],
+
+  "privileged": true,
+  "runArgs": [
+    "--network=host",
+    "--cap-add=sys_nice", // Grants the container the CAP_SYS_NICE capability, which allows the container to raise process nice values, set real-time scheduling policies, set CPU affinity, and other operations.
+    "--security-opt", // allow core dumps
+    "seccomp=unconfined", // allow core dumps
+    // Uncomment for containers requiring use of nvidia GPUs
+    // You will need to install NVIDIA Container Toolkit first
+    // "--runtime=nvidia",
+    // "--gpus=all",
+    "--ulimit=rtprio=99:99",
+    "--ulimit=memlock=100000000000:100000000000"
+  ],
+
+  "containerEnv": {
+    "DISPLAY": "${localEnv:DISPLAY}",
+  },
+
+  "remoteUser": "vscode",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/home/vscode/mc_svlr,type=bind",
+  "workspaceFolder": "/home/vscode/mc_svlr",
+
+  "postCreateCommand": "bash .devcontainer/post-create.sh",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "twxs.cmake",
+        "ms-vscode.cmake-tools",
+        "ms-vscode.cpptools",
+        "ms-vscode.cpptools-extension-pack"
+      ]
+    }
+  }
+}

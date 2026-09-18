@@ -39,7 +39,7 @@ collisions:
 #     weight: 1
 
 # Implement some additional text states
-states: 
+states:
   SVLR::InitialPose:
     base: MetaTasks
     tasks:

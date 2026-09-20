@@ -4,8 +4,7 @@
   // Published by .github/workflows/devcontainer-image.yaml on every push to
   // main that touches .devcontainer/**. To build locally instead (e.g. while
   // iterating on the Dockerfile), replace this with:
-  // "build": { "dockerfile": "Dockerfile" },
-  "image": "ghcr.io/mc-rtc/mc-rtc-superbuild:noble-devcontainer-latest",
+  "build": { "dockerfile": "Dockerfile" },
 
   // Persist the mc-rtc-superbuild checkout and its build/install output
   // across container rebuilds, so rebuilding this devcontainer image doesn't

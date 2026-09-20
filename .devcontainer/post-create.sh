@@ -38,20 +38,16 @@ if [ ! -d "${SUPERBUILD_DIR}/.git" ]; then
   git clone https://github.com/mc-rtc/mc-rtc-superbuild "${SUPERBUILD_DIR}"
 fi
 
-if [ ! -d "${SVLR_DIR}/svlr_private/.git" ]; then
-  echo "==> Cloning svlr_private"
-  git clone git@github.com:norips/svlr_private "${SVLR_DIR}/svlr_private"
+echo "==> Importing SVLR repositories with vcstool"
+if [ ! command -v vcs >/dev/null 2>&1 ]; then
+  echo "ERROR: vcstool is not installed" >&2
+  exit 1
 fi
+mkdir -p "${SVLR_DIR}"
+vcs import "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
 
-if [ ! -d "${SVLR_DIR}/svlr_msgs/.git" ]; then
-  echo "==> Cloning svlr_msgs"
-  git clone git@github.com:bastien-muraccioli/svlr_msgs.git "${SVLR_DIR}/svlr_msgs"
-fi
-
-if [ ! -d "${SVLR_DIR}/mc_hand_eye_calib_controller/.git" ]; then
-  echo "==> Cloning mc_hand_eye_calib_controller"
-  git clone git@github.com:isri-aist/mc_hand_eye_calib_controller.git "${SVLR_DIR}/mc_hand_eye_calib_controller"
-fi
+echo "==> Updating SVLR repositories"
+vcs pull "${SVLR_DIR}"
 
 # Custom preset: same as relwithdebinfo-noble but with ROS support disabled,
 # per this project's choice (its own robot_manager/robot_interface code does
@@ -66,6 +62,8 @@ cat > "${SUPERBUILD_DIR}/CMakeUserPresets.json" <<'EOF'
       "inherits": ["relwithdebinfo-noble"],
       "cacheVariables": {
         "WITH_ROS_SUPPORT": "ON",
+        "WITH_UR5e": "ON",
+        "WITH_MC_RTDE": "ON",
         "BUILD_TESTING": "OFF"
       }
     }
@@ -98,18 +96,6 @@ set +u
 source "${WORKSPACE_DIR}/install/setup_mc_rtc.sh"
 set -u
 
-# echo "==> Building mc_svlr with ${BUILD_JOBS} jobs"
-#
-# rm -rf "${PROJECT_DIR}/build"
-#
-# cmake -S "${PROJECT_DIR}" -B "${PROJECT_DIR}/build" \
-#   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#   -DCMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install;${EXTRA_DEPS_PREFIX}"
-#
-# cmake --build "${PROJECT_DIR}/build" --parallel "${BUILD_JOBS}"
-#
-# cmake --install "${PROJECT_DIR}/build"
-
 echo "==> Registering mc_rtc shared libraries"
 MC_RTC_LIB_DIR="${WORKSPACE_DIR}/install/lib"
 if [ ! -d "${MC_RTC_LIB_DIR}" ]; then
@@ -132,8 +118,31 @@ export CMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install:${EXTRA_DEPS_PREFIX}:\${CMAKE
 export LD_LIBRARY_PATH="${WORKSPACE_DIR}/install/lib:${EXTRA_DEPS_PREFIX}/lib:\${LD_LIBRARY_PATH:-}"
 EOF
 
-ENV_SOURCE_LINE='source "$HOME/.mc_rtc_interface_env"'
+echo "==> Building mc_hand_eye_calib_controller with ${BUILD_JOBS} jobs"
+rm -rf "${SVLR_DIR}/mc_hand_eye_calib_controller/build"
+cmake -S "${SVLR_DIR}/mc_hand_eye_calib_controller" -B "${SVLR_DIR}/mc_hand_eye_calib_controller/build" \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_INSTALL_PREFIX="${HOME}/workspace/install"
+cmake --build "${SVLR_DIR}/mc_hand_eye_calib_controller/build" --parallel "${BUILD_JOBS}"
+cmake --install "${SVLR_DIR}/mc_hand_eye_calib_controller/build"
 
+echo "==> Building svlr_msgs with ${BUILD_JOBS} jobs"
+rm -rf "${SVLR_DIR}/svlr_msgs/build"
+cmake -S "${SVLR_DIR}/svlr_msgs" -B "${SVLR_DIR}/svlr_msgs/build" \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_INSTALL_PREFIX="${HOME}/workspace/install"
+cmake --build "${SVLR_DIR}/svlr_msgs/build" --parallel "${BUILD_JOBS}"
+cmake --install "${SVLR_DIR}/svlr_msgs/build"
+
+echo "==> Building mc_svlr with ${BUILD_JOBS} jobs"
+rm -rf "${PROJECT_DIR}/build"
+cmake -S "${PROJECT_DIR}" -B "${PROJECT_DIR}/build" \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install;${EXTRA_DEPS_PREFIX}"
+cmake --build "${PROJECT_DIR}/build" --parallel "${BUILD_JOBS}"
+cmake --install "${PROJECT_DIR}/build"
+
+ENV_SOURCE_LINE='source "$HOME/.mc_svlr_env"'
 for STARTUP_FILE in "${HOME}/.bashrc" "${HOME}/.profile"; do
   if ! grep -qxF "${ENV_SOURCE_LINE}" "${STARTUP_FILE}" 2>/dev/null; then
     printf '\n%s\n' "${ENV_SOURCE_LINE}" >> "${STARTUP_FILE}"

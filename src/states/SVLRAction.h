@@ -41,7 +41,7 @@ private:
 
   std::mutex actions_mutex;
 
-  // std::shared_ptr<mc_tasks::EndEffectorTask> end_effector_task_;
+  std::shared_ptr<mc_tasks::EndEffectorTask> end_effector_task_;
   rclcpp::executors::SingleThreadedExecutor::SharedPtr _executor;
   std::atomic<bool> running_actions_;
   std::atomic<bool> gripper_moved_;

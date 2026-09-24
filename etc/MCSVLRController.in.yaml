@@ -32,11 +32,11 @@ collisions:
   useMinimal: true
 
 # Some options for a specific robot
-# ur10:
-#   posture:
-#     stiffness: 1
-#     damping: 30
-#     weight: 1
+ur10:
+  posture:
+    stiffness: 1
+    damping: 30
+    weight: 1
 
 # Implement some additional text states
 states:
@@ -47,8 +47,8 @@ states:
         type: body6d
         frame: wrist_3_link
         dimWeight: [1000, 1000, 1000, 100, 100, 100]
-        damping: 6.7
-        stiffness: 5
+        damping: 50
+        stiffness: 100
         orientation: [0.01, 0.78, -0.63, 0.01]
         position: [0.33, 0.60, 0.47]
         completion:
@@ -70,10 +70,3 @@ transitions:
 
 # Initial state
 init: SVLR::InitialPose
-
-ObserverPipelines:
-- name: Pipeline
-  observers:
-    - type: Encoder
-      config:
-        velocity: encoderVelocities

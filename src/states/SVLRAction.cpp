@@ -4,11 +4,9 @@
 #include "svlr_msgs/msg/actions.hpp"
 
 #include <mc_rtc/logging.h>
+#include <mc_tasks/EndEffectorTask.h>
 #include <SpaceVecAlg/PTransform.h>
 #include <SpaceVecAlg/SpaceVecAlg>
-#include <Eigen/src/Geometry/Quaternion.h>
-#include <chrono>
-// #include <mc_tasks/EndEffectorTask.h>
 
 #include <memory>
 #include <mutex>
@@ -59,18 +57,10 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
                           sva::PTransformd(Eigen::Matrix3d::Identity(), {0.0, 0.0, 0.230}));
   }
 
-  // end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(
-  //   ctl.robot().frame("wrist_3_link"), 1, 1000);
-  // end_effector_task_->positionTask->setGains(ctl.stiffness_, ctl.damping_);
-  // end_effector_task_->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
-  // ctl.solver().addTask(end_effector_task_);
-
-  ctl.compEETask = std::make_shared<mc_tasks::CompliantEndEffectorTask>("wrist_3_link", ctl.robots(),
-                                                                        ctl.robot().robotIndex(), 1.0, 10000.0);
-
-  ctl.compEETask->positionTask->setGains(ctl.stiffness_, ctl.damping_);
-  ctl.compEETask->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
-  ctl.solver().addTask(ctl.compEETask);
+  end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(ctl.robot().frame("wrist_3_link"), 1, 1000);
+  end_effector_task_->positionTask->setGains(ctl.stiffness_, ctl.damping_);
+  end_effector_task_->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
+  ctl.solver().addTask(end_effector_task_);
 
   action_counter_ = 0;
   running_actions_ = false;
@@ -91,7 +81,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
       if(gripper_moved_)
       {
         gripper_pose_w = geometryToPTransform(actions_.actions[action_counter_].pose);
-        ctl.compEETask->set_ef_pose(gripper_pose_w);
+        end_effector_task_->set_ef_pose(gripper_pose_w);
         gripper_moved_ = false;
       }
 
@@ -146,7 +136,7 @@ void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
   end_of_actions_pub.reset();
   actions_sub_.reset();
 
-  ctl.solver().removeTask(ctl.compEETask);
+  ctl.solver().removeTask(end_effector_task_);
 
   if(_ros_thread.joinable())
   {

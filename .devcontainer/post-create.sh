@@ -134,13 +134,13 @@ cmake -S "${SVLR_DIR}/svlr_msgs" -B "${SVLR_DIR}/svlr_msgs/build" \
 cmake --build "${SVLR_DIR}/svlr_msgs/build" --parallel "${BUILD_JOBS}"
 cmake --install "${SVLR_DIR}/svlr_msgs/build"
 
-echo "==> Building mc_svlr with ${BUILD_JOBS} jobs"
-rm -rf "${PROJECT_DIR}/build"
-cmake -S "${PROJECT_DIR}" -B "${PROJECT_DIR}/build" \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DCMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install;${EXTRA_DEPS_PREFIX}"
-cmake --build "${PROJECT_DIR}/build" --parallel "${BUILD_JOBS}"
-cmake --install "${PROJECT_DIR}/build"
+# echo "==> Building mc_svlr with ${BUILD_JOBS} jobs"
+# rm -rf "${PROJECT_DIR}/build"
+# cmake -S "${PROJECT_DIR}" -B "${PROJECT_DIR}/build" \
+#   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+#   -DCMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install;${EXTRA_DEPS_PREFIX}"
+# cmake --build "${PROJECT_DIR}/build" --parallel "${BUILD_JOBS}"
+# cmake --install "${PROJECT_DIR}/build"
 
 ENV_SOURCE_LINE='source "$HOME/.mc_svlr_env"'
 for STARTUP_FILE in "${HOME}/.bashrc" "${HOME}/.profile"; do

@@ -26,10 +26,11 @@ RUN --mount=type=cache,target=/var/cache/apt \
       curl \
       python3-vcstool \
       # Ceres dependencies
-      # libsuitesparse-dev \
-      # libatlas-base-dev \
-      # liblapack-dev \
-      # libopenblas-dev \
+      libgoogle-glog-dev libgflags-dev \
+      libatlas-base-dev \
+      libeigen3-dev \
+      libsuitesparse-dev \
+      libceres-dev \
       # mc_hand_eye_calib_controller
       libopencv-dev \
       ros-jazzy-cv-bridge \
@@ -98,17 +99,17 @@ ENV LD_LIBRARY_PATH="${EXTRA_DEPS_PREFIX}/lib:${LD_LIBRARY_PATH}"
 # Build Ceres from source so the version/features are controlled by the
 # container rather than Ubuntu's package version.
 
-RUN git clone --depth 1 --recursive https://github.com/ceres-solver/ceres-solver.git /tmp/ceres-solver \
-    && cmake -S /tmp/ceres-solver -B /tmp/ceres-solver/build \
-        -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-        -DCMAKE_INSTALL_PREFIX=${EXTRA_DEPS_PREFIX} \
-        -DCMAKE_PREFIX_PATH=${EXTRA_DEPS_PREFIX} \
-        -DBUILD_TESTING=OFF \
-        -DBUILD_EXAMPLES=OFF \
-        -DBUILD_BENCHMARKS=OFF \
-    && cmake --build /tmp/ceres-solver/build --parallel $(nproc) \
-    && cmake --install /tmp/ceres-solver/build \
-    && rm -rf /tmp/ceres-solver
+# RUN git clone --depth 1 --recursive https://github.com/ceres-solver/ceres-solver.git /tmp/ceres-solver \
+#     && cmake -S /tmp/ceres-solver -B /tmp/ceres-solver/build \
+#         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+#         -DCMAKE_INSTALL_PREFIX=${EXTRA_DEPS_PREFIX} \
+#         -DCMAKE_PREFIX_PATH=${EXTRA_DEPS_PREFIX} \
+#         -DBUILD_TESTING=OFF \
+#         -DBUILD_EXAMPLES=OFF \
+#         -DBUILD_BENCHMARKS=OFF \
+#     && cmake --build /tmp/ceres-solver/build --parallel $(nproc) \
+#     && cmake --install /tmp/ceres-solver/build \
+#     && rm -rf /tmp/ceres-solver
 
 # Keep both the source-built dependencies and system libraries discoverable.
 ENV CMAKE_PREFIX_PATH="${EXTRA_DEPS_PREFIX}:${CMAKE_PREFIX_PATH}"

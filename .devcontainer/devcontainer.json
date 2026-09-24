@@ -21,6 +21,11 @@
     // svlr
     // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
     "source=${localWorkspaceFolder}/../svlr_tools,target=/home/vscode/svlr_tools,type=bind,consistency=cached",
+    "source=svlr-pixi-env,target=/home/vscode/svlr_tools/svlr_private/.pixi,type=volume",
+    "source=svlr-pixi-cache,target=/home/vscode/.cache/rattler,type=volume",
+    "source=/sys/bus,target=/sys/bus,type=bind,consistency=cached",
+    "source=/sys/devices,target=/sys/devices,type=bind,consistency=cached",
+    "type=bind,source=/dev/bus/usb,target=/dev/bus/usb"
   ],
 
   "privileged": true,
@@ -34,7 +39,7 @@
     // "--runtime=nvidia",
     // "--gpus=all",
     "--ulimit=rtprio=99:99",
-    "--ulimit=memlock=100000000000:100000000000"
+    "--ulimit=memlock=100000000000:100000000000",
   ],
 
   "containerEnv": {

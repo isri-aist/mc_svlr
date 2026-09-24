@@ -28,6 +28,7 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
   node_ = mc_rtc::ROSBridge::get_node_handle();
 
+  // TODO: remove ROS1 residual
   if(!node_)
   {
     mc_rtc::log::error_and_throw("Failed to get node handle, please run roscore");
@@ -51,6 +52,7 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
         }
       });
 
+  // TODO: which frame should be control ? `wrist_3_link` or `robotiq_gripper`
   if(!ctl.robot().hasFrame("wrist_3_link"))
   {
     ctl.robot().makeFrame("robotiq_gripper", ctl.robot().frame("wrist_3_link"),
@@ -93,6 +95,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
               [this]()
               {
                 gripper_cmd_pub->publish(actions_.actions[action_counter_].gripper_cmd);
+                // TODO: blocking main thread ?
                 std::this_thread::sleep_for(std::chrono::milliseconds(1500));
                 gripper_moved_ = true;
                 action_counter_++;

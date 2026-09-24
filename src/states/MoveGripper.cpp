@@ -62,6 +62,8 @@ void MoveGripper::teardown(mc_control::fsm::Controller & ctl_)
   if(pub_thread_.joinable()) pub_thread_.join();
   cmd_pub_.reset();
   ctl.gui()->removeCategory({"SVLR", "MoveGripper"});
+
+  // TODO: removeElement is not needed after remove Category ?
   ctl.gui()->removeElement({"SVLR", "MoveGripper"}, "Start gripper control");
   ctl.gui()->removeElement({"SVLR", "MoveGripper"}, "Stop gripper control");
   running_ = false;

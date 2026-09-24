@@ -34,6 +34,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
       # mc_hand_eye_calib_controller
       libopencv-dev \
       ros-jazzy-cv-bridge \
+      ros-jazzy-realsense2-camera \
     && rm -rf /var/lib/apt/lists/*
 
 USER vscode

@@ -24,7 +24,7 @@ private:
   std::thread pub_thread_;
 
   std::string topic_;
-  double opening_cmd_;
+  double opening_cmd_{};
 
-  bool running_;
+  bool running_{false};
 };

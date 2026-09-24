@@ -1,31 +1,20 @@
 {
   "name": "mc_svlr",
 
-  // Published by .github/workflows/devcontainer-image.yaml on every push to
-  // main that touches .devcontainer/**. To build locally instead (e.g. while
-  // iterating on the Dockerfile), replace this with:
-  "build": { "dockerfile": "Dockerfile" },
+  "image": "ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer",
+  // Built locally from the Dockerfile.
+  // "build": { "dockerfile": "Dockerfile" },
 
-  // Persist the mc-rtc-superbuild checkout and its build/install output
-  // across container rebuilds, so rebuilding this devcontainer image doesn't
-  // force a multi-hour mc_rtc rebuild every time.
   "mounts": [
     "type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,consistency=cached",
-
-    // mc-rtc-superbuild
-    // TODO: "source=mc_svlr-superbuild,target=/home/vscode/superbuild,type=volume",
-    "source=${localWorkspaceFolder}/../superbuild,target=/home/vscode/superbuild,type=bind,consistency=cached",
-    // TODO: "source=mc_svlr-workspace,target=/home/vscode/workspace,type=volume",
-    "source=${localWorkspaceFolder}/../workspace,target=/home/vscode/workspace,type=bind,consistency=cached",
-
     // svlr
     // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
-    "source=${localWorkspaceFolder}/../svlr_tools,target=/home/vscode/svlr_tools,type=bind,consistency=cached",
-    "source=svlr-pixi-env,target=/home/vscode/svlr_tools/svlr_private/.pixi,type=volume",
+    "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/svlr_tools,type=bind,consistency=cached",
+    "source=svlr-pixi-env,target=/home/vscode/.pixi-envs,type=volume",
     "source=svlr-pixi-cache,target=/home/vscode/.cache/rattler,type=volume",
     "source=/sys/bus,target=/sys/bus,type=bind,consistency=cached",
     "source=/sys/devices,target=/sys/devices,type=bind,consistency=cached",
-    "type=bind,source=/dev/bus/usb,target=/dev/bus/usb"
+    "source=/dev,target=/dev,type=bind",
   ],
 
   "privileged": true,
@@ -54,6 +43,9 @@
 
   "customizations": {
     "vscode": {
+      "settings": {
+        "terminal.integrated.defaultProfile.linux": "zsh"
+      },
       "extensions": [
         "twxs.cmake",
         "ms-vscode.cmake-tools",

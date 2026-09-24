@@ -1,20 +1,65 @@
-# Extends the official mc-rtc-superbuild devcontainer image (Ubuntu 24.04 / noble)
-# with URI's own extra dependencies that are outside the superbuild's
-# scope: zenoh-c / zenoh-cpp (zenohcxx), FlatBuffers, Protobuf, and GTest.
-#
-# The base image already provides: build tooling, ccache pre-populated for
-# mc-rtc-superbuild, boost/eigen/etc. needed by mc_rtc itself.
-FROM ghcr.io/mc-rtc/mc-rtc-superbuild:noble-devcontainer-latest
+FROM ros:jazzy-ros-base
 
-USER root
+ARG VERSION=latest
+ARG REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/isri-aist/mc_svlr" \
+      org.opencontainers.image.url="https://github.com/isri-aist/mc_svlr" \
+      org.opencontainers.image.title="mc_svlr devcontainer" \
+      org.opencontainers.image.description="ROS 2 Jazzy devcontainer with mc_rtc (apt), UR5e robot module and mc_rtde for mc_svlr" \
+      org.opencontainers.image.vendor="Intelligent Systems Research Institute, AIST" \
+      org.opencontainers.image.licenses="BSD-2-Clause" \
+      org.opencontainers.image.base.name="docker.io/library/ros:jazzy-ros-base" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
 
-# ── Extra system dependencies specific to SVLR ───────────────────────────────
-#
-# FlatBuffers is NOT installed via apt here - Ubuntu 24.04 ships an older
-# version which lacks the flatbuffers_generate_headers() CMake helper this
-# project's build relies on. It is built from source below instead.
-RUN --mount=type=cache,target=/var/cache/apt \
-    apt-get update && apt-get install -y --no-install-recommends \
+ARG USERNAME=vscode
+ARG ROS_DISTRO=jazzy
+
+ENV DEBIAN_FRONTEND=noninteractive
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+# ── Development user ─────────────────────────────────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends sudo zsh \
+    && if id ubuntu >/dev/null 2>&1; then \
+         usermod -l ${USERNAME} -d /home/${USERNAME} -m ubuntu \
+         && groupmod -n ${USERNAME} ubuntu; \
+       else \
+         useradd -m ${USERNAME}; \
+       fi \
+    && usermod -s /usr/bin/zsh ${USERNAME} \
+    && install -o ${USERNAME} -g ${USERNAME} -m 644 /dev/null /home/${USERNAME}/.zshrc \
+    && echo "${USERNAME} ALL=(root) NOPASSWD:ALL" > /etc/sudoers.d/${USERNAME} \
+    && chmod 0440 /etc/sudoers.d/${USERNAME} \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV SHELL=/usr/bin/zsh
+
+# ── mc_rtc (apt) ─────────────────────────────────────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      curl ca-certificates gnupg software-properties-common \
+    && curl -1sLf 'https://dl.cloudsmith.io/public/mc-rtc/head/setup.deb.sh' | bash \
+    && add-apt-repository -y ppa:sdurobotics/ur-rtde \
+    && apt-get update && apt-get install -y --no-install-recommends \
+      libmc-rtc-dev \
+      mc-rtc-utils \
+      ros-${ROS_DISTRO}-mc-rtc-plugin \
+      ros-${ROS_DISTRO}-mc-rtc-tools \
+      ros-${ROS_DISTRO}-mc-rtc-rviz-panel \
+      ros-${ROS_DISTRO}-mc-rtc-ticker \
+    && rm -rf /var/lib/apt/lists/*
+
+# ── Build tooling and SVLR system dependencies ───────────────────────────────
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential \
+      cmake \
+      ccache \
+      gdb \
+      git \
+      clang-format \
+      pre-commit \
+      openssh-client \
+      pkg-config \
+      python3-vcstool \
       protobuf-compiler \
       libprotobuf-dev \
       libgtest-dev \
@@ -22,10 +67,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
       libltdl-dev \
       libboost-program-options-dev \
       libboost-thread-dev \
-      pkg-config \
-      curl \
-      python3-vcstool \
-      # Ceres dependencies
+      # Ceres
       libgoogle-glog-dev libgflags-dev \
       libatlas-base-dev \
       libeigen3-dev \
@@ -33,87 +75,41 @@ RUN --mount=type=cache,target=/var/cache/apt \
       libceres-dev \
       # mc_hand_eye_calib_controller
       libopencv-dev \
-      ros-jazzy-cv-bridge \
-      ros-jazzy-realsense2-camera \
+      ros-${ROS_DISTRO}-cv-bridge \
+      ros-${ROS_DISTRO}-realsense2-camera \
+      # UR robot module / RTDE interface
+      librtde-dev \
+      ros-${ROS_DISTRO}-ur-description \
     && rm -rf /var/lib/apt/lists/*
 
-USER vscode
+# ── UR5e robot module and mc_rtde interface ───────────
+RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
+    && build() { \
+         git clone --depth 1 --recursive "$1" "/tmp/$2" \
+         && cmake -S "/tmp/$2" -B "/tmp/$2/build" \
+              -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+              -DBUILD_TESTING=OFF \
+         && cmake --build "/tmp/$2/build" --parallel "$(nproc)" \
+         && cmake --install "/tmp/$2/build" \
+         && rm -rf "/tmp/$2"; \
+       } \
+    && build https://github.com/isri-aist/mc_ur5e_description.git mc_ur5e_description \
+    && build https://github.com/isri-aist/mc_ur5e.git mc_ur5e \
+    && build https://github.com/jrl-umi3218/ur_modern_driver.git ur_modern_driver \
+    && build https://github.com/isri-aist/mc_rtde.git mc_rtde \
+    && printf '%s\n' \
+         /opt/ros/${ROS_DISTRO}/lib \
+         /opt/ros/${ROS_DISTRO}/lib/x86_64-linux-gnu \
+         /usr/local/lib \
+         > /etc/ld.so.conf.d/ros-${ROS_DISTRO}.conf \
+    && ldconfig
 
-# ── Shared install prefix for source-built dependencies ─────────────────────
-ARG EXTRA_DEPS_PREFIX=/home/vscode/.local/mc_svlr-deps
+USER ${USERNAME}
 
-ENV CMAKE_PREFIX_PATH="${EXTRA_DEPS_PREFIX}:${CMAKE_PREFIX_PATH}"
-ENV LD_LIBRARY_PATH="${EXTRA_DEPS_PREFIX}/lib:${LD_LIBRARY_PATH}"
+# Shared install prefix for source-built dependencies (see post-create.sh).
+ARG EXTRA_DEPS_PREFIX=/home/${USERNAME}/.local/mc_svlr-deps
+ENV CMAKE_PREFIX_PATH="${EXTRA_DEPS_PREFIX}:/usr/local"
+ENV LD_LIBRARY_PATH="${EXTRA_DEPS_PREFIX}/lib:/usr/local/lib"
+ENV AMENT_PREFIX_PATH="/usr/local"
 
-# # ── Rust toolchain (needed to build zenoh-c) ──────────────────────────────────
-# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-#     sh -s -- -y --profile minimal
-#
-# ENV PATH="/home/vscode/.cargo/bin:${PATH}"
-#
-# ARG ZENOH_C_VERSION=1.9.0
-# ARG ZENOH_CPP_VERSION=1.9.0
-# ARG FLATBUFFERS_VERSION=25.12.19
-#
-# ARG ZENOH_INSTALL_PREFIX=${EXTRA_DEPS_PREFIX}
-#
-# # ── FlatBuffers ───────────────────────────────────────────────────────────────
-# RUN git clone --branch v${FLATBUFFERS_VERSION} --depth 1 \
-#         https://github.com/google/flatbuffers.git /tmp/flatbuffers \
-#     && cmake -S /tmp/flatbuffers -B /tmp/flatbuffers/build \
-#         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#         -DCMAKE_INSTALL_PREFIX=${EXTRA_DEPS_PREFIX} \
-#         -DFLATBUFFERS_BUILD_TESTS=OFF \
-#         -DFLATBUFFERS_BUILD_GRPCTEST=OFF \
-#         -DFLATBUFFERS_BUILD_CPP17=ON \
-#     && cmake --build /tmp/flatbuffers/build --parallel $(nproc) \
-#     && cmake --install /tmp/flatbuffers/build \
-#     && rm -rf /tmp/flatbuffers
-#
-# # ── zenoh-c ───────────────────────────────────────────────────────────────────
-# RUN git clone --branch ${ZENOH_C_VERSION} --depth 1 \
-#         https://github.com/eclipse-zenoh/zenoh-c.git /tmp/zenoh-c \
-#     && cmake -S /tmp/zenoh-c -B /tmp/zenoh-c/build \
-#         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#         -DCMAKE_INSTALL_PREFIX=${ZENOH_INSTALL_PREFIX} \
-#         -DZENOHC_BUILD_WITH_SHARED_MEMORY=ON \
-#     && cmake --build /tmp/zenoh-c/build --parallel $(nproc) \
-#     && cmake --install /tmp/zenoh-c/build \
-#     && rm -rf /tmp/zenoh-c
-#
-# # ── zenoh-cpp ─────────────────────────────────────────────────────────────────
-# RUN git clone --branch ${ZENOH_CPP_VERSION} --depth 1 \
-#         https://github.com/eclipse-zenoh/zenoh-cpp.git /tmp/zenoh-cpp \
-#     && cmake -S /tmp/zenoh-cpp -B /tmp/zenoh-cpp/build \
-#         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#         -DCMAKE_INSTALL_PREFIX=${ZENOH_INSTALL_PREFIX} \
-#         -DCMAKE_PREFIX_PATH=${ZENOH_INSTALL_PREFIX} \
-#         -DZENOHCXX_ZENOHC=ON \
-#         -DZENOHCXX_ZENOHPICO=OFF \
-#         -DZENOHCXX_EXAMPLES=OFF \
-#     && cmake --build /tmp/zenoh-cpp/build --parallel $(nproc) \
-#     && cmake --install /tmp/zenoh-cpp/build \
-#     && rm -rf /tmp/zenoh-cpp
-
-# ── Ceres Solver ──────────────────────────────────────────────────────────────
-#
-# Build Ceres from source so the version/features are controlled by the
-# container rather than Ubuntu's package version.
-
-# RUN git clone --depth 1 --recursive https://github.com/ceres-solver/ceres-solver.git /tmp/ceres-solver \
-#     && cmake -S /tmp/ceres-solver -B /tmp/ceres-solver/build \
-#         -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#         -DCMAKE_INSTALL_PREFIX=${EXTRA_DEPS_PREFIX} \
-#         -DCMAKE_PREFIX_PATH=${EXTRA_DEPS_PREFIX} \
-#         -DBUILD_TESTING=OFF \
-#         -DBUILD_EXAMPLES=OFF \
-#         -DBUILD_BENCHMARKS=OFF \
-#     && cmake --build /tmp/ceres-solver/build --parallel $(nproc) \
-#     && cmake --install /tmp/ceres-solver/build \
-#     && rm -rf /tmp/ceres-solver
-
-# Keep both the source-built dependencies and system libraries discoverable.
-ENV CMAKE_PREFIX_PATH="${EXTRA_DEPS_PREFIX}:${CMAKE_PREFIX_PATH}"
-ENV LD_LIBRARY_PATH="${EXTRA_DEPS_PREFIX}/lib:/usr/local/lib:${LD_LIBRARY_PATH}"
-
-WORKDIR /home/vscode/mc_svlr
+WORKDIR /home/${USERNAME}/mc_svlr

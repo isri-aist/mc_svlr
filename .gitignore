@@ -69,3 +69,7 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Repositories imported by vcstool (see svlr.repos) into the devcontainer
+svlr_tools/*
+!svlr_tools/.gitkeep

@@ -1,0 +1,27 @@
+# mc_rtc configuration to run the HandEye camera calibration controller
+# (mc_hand_eye_calib_controller) on the UR5e.
+#
+# Usage (inside the devcontainer):
+#   scripts/controller.sh sim  etc/mc_rtc_calib.yaml   # mc_rtc_ticker, no robot
+#   scripts/controller.sh real etc/mc_rtc_calib.yaml   # MCControlRtde, real robot
+#
+# The camera mount, TF frames and image topic used by the calibration are set
+# in the controller's robot configuration (HandEye/ur5e.yaml, from
+# svlr_tools/mc_hand_eye_calib_controller/etc/robots/ur5e.yaml).
+
+MainRobot: UR5e
+
+Enabled: HandEye
+
+Timestep: 0.002
+
+# Set a LogPolicy suitable for real-time
+LogPolicy: threaded
+
+# Interface specific parameters (mc_rtde), only used by MCControlRtde
+RTDE:
+  ControlMode: Position # Position/Velocity/Torque
+
+  ur5e: # Name of the robot in the controller
+    ip: "192.168.1.3" # Replace with the robot IP
+    driver: "ur_rtde"

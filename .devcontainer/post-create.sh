@@ -1,157 +1,103 @@
 #!/usr/bin/env bash
+# Runs once after the devcontainer is created: imports the SVLR repositories,
+# writes the shell environment and builds the SVLR dependencies.
 set -euo pipefail
 
-# Automatically accept GitHub's host key to prevent interactive prompts
-mkdir -p -m 0700 ~/.ssh
-ssh-keyscan github.com >> ~/.ssh/known_hosts 2>/dev/null
-chmod 600 ~/.ssh/known_hosts
-# Force SSH to run non-interactively if needed
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
-
-SUPERBUILD_DIR="${HOME}/superbuild"
-WORKSPACE_DIR="${HOME}/workspace"
-
 PROJECT_DIR="${HOME}/mc_svlr"
-EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
-
 SVLR_DIR="${HOME}/svlr_tools"
+INSTALL_DIR="${HOME}/workspace/install"
+EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
+PIXI_ENVS_DIR="${HOME}/.pixi-envs"
+ENV_FILE="${HOME}/.mc_svlr_env"
 
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
 
-# Fresh named volumes mount root-owned; VSCode's Dev Containers extension
-# normally fixes this itself, but don't depend on that lifecycle step running
-# (e.g. DevPod's docker provider, or a plain `docker run`, may not do it).
-mkdir -p "${SUPERBUILD_DIR}" "${WORKSPACE_DIR}"
-sudo chown -R "$(id -u):$(id -g)" "${SUPERBUILD_DIR}" "${WORKSPACE_DIR}"
+# ── Directories ──────────────────────────────────────────────────────────────
+#
+# Named volumes (and the mount points Docker creates for them) are root-owned
+# when fresh; DevPod does not fix this, so take ownership here.
+mkdir -p "${INSTALL_DIR}" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
+sudo chown -R "$(id -u):$(id -g)" \
+  "${HOME}/workspace" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
 
-# mc-rtc-superbuild creates a meta-repository with submodules, which needs a
-# git identity. Fall back to a placeholder if none was forwarded from the host
-# (see the .gitconfig mount in devcontainer.json).
+# Keep pixi environments on the svlr-pixi-env volume instead of in each
+# project's .pixi/ directory, so vcstool can clone into an empty svlr_tools.
+mkdir -p "${HOME}/.config/pixi"
+echo "detached-environments = \"${PIXI_ENVS_DIR}\"" > "${HOME}/.config/pixi/config.toml"
+
+# ── Git ──────────────────────────────────────────────────────────────────────
+#
+# Accept GitHub's host key and never prompt, so cloning over SSH (with the
+# forwarded agent) cannot hang.
+mkdir -p -m 0700 "${HOME}/.ssh"
+ssh-keyscan github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
+chmod 600 "${HOME}/.ssh/known_hosts"
+export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
+
+# Some repositories need a git identity; fall back to a placeholder if none was
+# forwarded from the host.
 if [ -z "$(git config --global user.email || true)" ]; then
   git config --global user.name "mc_svlr devcontainer"
   git config --global user.email "devcontainer@mc_svlr.local"
 fi
 
-if [ ! -d "${SUPERBUILD_DIR}/.git" ]; then
-  echo "==> Cloning mc-rtc-superbuild"
-  git clone https://github.com/mc-rtc/mc-rtc-superbuild "${SUPERBUILD_DIR}"
-fi
+# One connection at a time: GitHub resets parallel SSH connections.
+echo "==> Importing SVLR repositories"
+vcs import --workers 1 "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
+vcs pull --workers 1 "${SVLR_DIR}"
 
-echo "==> Importing SVLR repositories with vcstool"
-if [ ! command -v vcs >/dev/null 2>&1 ]; then
-  echo "ERROR: vcstool is not installed" >&2
-  exit 1
-fi
-mkdir -p "${SVLR_DIR}"
-vcs import "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
-
-echo "==> Updating SVLR repositories"
-vcs pull "${SVLR_DIR}"
-
-# Custom preset: same as relwithdebinfo-noble but with ROS support disabled,
-# per this project's choice (its own robot_manager/robot_interface code does
-# not use ROS; only some of mc_rtc's own bundled plugins/controllers do).
-cat > "${SUPERBUILD_DIR}/CMakeUserPresets.json" <<'EOF'
-{
-  "version": 10,
-  "configurePresets": [
-    {
-      "name": "mc_svlr",
-      "displayName": "RelWithDebInfo",
-      "inherits": ["relwithdebinfo-noble"],
-      "cacheVariables": {
-        "WITH_ROS_SUPPORT": "ON",
-        "WITH_UR5e": "ON",
-        "WITH_MC_RTDE": "ON",
-        "BUILD_TESTING": "OFF"
-      }
-    }
-  ],
-  "buildPresets": [
-    {
-      "name": "mc_svlr",
-      "displayName": "RelWithDebInfo",
-      "configurePreset": "mc_svlr",
-      "configuration": "RelWithDebInfo",
-      "targets": ["install"]
-    }
-  ]
-}
-EOF
-
-echo "==> Building mc_rtc + dependencies via mc-rtc-superbuild with ${BUILD_JOBS} jobs (this can take a while on first run)"
-cd "${SUPERBUILD_DIR}"
-# mc-rtc-superbuild pip-installs pre-commit for its own git hooks; Ubuntu
-# 24.04's system Python rejects system-wide pip installs (PEP 668) otherwise.
-PIP_BREAK_SYSTEM_PACKAGES=1 cmake --preset mc_svlr
-cmake --build --preset mc_svlr --parallel "${BUILD_JOBS}"
-
-echo "==> Loading installed mc_rtc environment"
-if [ ! -f "${WORKSPACE_DIR}/install/setup_mc_rtc.sh" ]; then
-  echo "ERROR: Missing ${WORKSPACE_DIR}/install/setup_mc_rtc.sh" >&2
-  exit 1
-fi
-set +u
-source "${WORKSPACE_DIR}/install/setup_mc_rtc.sh"
-set -u
-
-echo "==> Registering mc_rtc shared libraries"
-MC_RTC_LIB_DIR="${WORKSPACE_DIR}/install/lib"
-if [ ! -d "${MC_RTC_LIB_DIR}" ]; then
-  echo "ERROR: mc_rtc library directory does not exist:" >&2
-  echo "       ${MC_RTC_LIB_DIR}" >&2
-  exit 1
-fi
-printf '%s\n' "${MC_RTC_LIB_DIR}" |
-  sudo tee /etc/ld.so.conf.d/mc_rtc-interface.conf > /dev/null
-sudo ldconfig
-
-echo "==> Setting up environment"
-ENV_FILE="${HOME}/.mc_rtc_interface_env"
+# ── Shell environment ────────────────────────────────────────────────────────
+echo "==> Writing ${ENV_FILE}"
 cat > "${ENV_FILE}" <<EOF
-if [ -f "${WORKSPACE_DIR}/install/setup_mc_rtc.sh" ]; then
-  source "${WORKSPACE_DIR}/install/setup_mc_rtc.sh"
+if [ -n "\${ZSH_VERSION:-}" ]; then
+  source "/opt/ros/${ROS_DISTRO}/setup.zsh"
+else
+  source "/opt/ros/${ROS_DISTRO}/setup.bash"
 fi
-export PATH="${PROJECT_DIR}/build/bin:${WORKSPACE_DIR}/install/bin:\${PATH}"
-export CMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install:${EXTRA_DEPS_PREFIX}:\${CMAKE_PREFIX_PATH:-}"
-export LD_LIBRARY_PATH="${WORKSPACE_DIR}/install/lib:${EXTRA_DEPS_PREFIX}/lib:\${LD_LIBRARY_PATH:-}"
+export PATH="${PROJECT_DIR}/build/bin:${INSTALL_DIR}/bin:\${PATH}"
+export CMAKE_PREFIX_PATH="${INSTALL_DIR}:${EXTRA_DEPS_PREFIX}:\${CMAKE_PREFIX_PATH:-}"
+export AMENT_PREFIX_PATH="${INSTALL_DIR}:\${AMENT_PREFIX_PATH:-}"
+export LD_LIBRARY_PATH="${INSTALL_DIR}/lib:${EXTRA_DEPS_PREFIX}/lib:\${LD_LIBRARY_PATH:-}"
 EOF
-
-echo "==> Building mc_hand_eye_calib_controller with ${BUILD_JOBS} jobs"
-rm -rf "${SVLR_DIR}/mc_hand_eye_calib_controller/build"
-cmake -S "${SVLR_DIR}/mc_hand_eye_calib_controller" -B "${SVLR_DIR}/mc_hand_eye_calib_controller/build" \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DCMAKE_INSTALL_PREFIX="${HOME}/workspace/install"
-cmake --build "${SVLR_DIR}/mc_hand_eye_calib_controller/build" --parallel "${BUILD_JOBS}"
-cmake --install "${SVLR_DIR}/mc_hand_eye_calib_controller/build"
-
-echo "==> Building svlr_msgs with ${BUILD_JOBS} jobs"
-rm -rf "${SVLR_DIR}/svlr_msgs/build"
-cmake -S "${SVLR_DIR}/svlr_msgs" -B "${SVLR_DIR}/svlr_msgs/build" \
-  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-  -DCMAKE_INSTALL_PREFIX="${HOME}/workspace/install"
-cmake --build "${SVLR_DIR}/svlr_msgs/build" --parallel "${BUILD_JOBS}"
-cmake --install "${SVLR_DIR}/svlr_msgs/build"
-
-# echo "==> Building mc_svlr with ${BUILD_JOBS} jobs"
-# rm -rf "${PROJECT_DIR}/build"
-# cmake -S "${PROJECT_DIR}" -B "${PROJECT_DIR}/build" \
-#   -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-#   -DCMAKE_PREFIX_PATH="${WORKSPACE_DIR}/install;${EXTRA_DEPS_PREFIX}"
-# cmake --build "${PROJECT_DIR}/build" --parallel "${BUILD_JOBS}"
-# cmake --install "${PROJECT_DIR}/build"
 
 ENV_SOURCE_LINE='source "$HOME/.mc_svlr_env"'
-for STARTUP_FILE in "${HOME}/.bashrc" "${HOME}/.profile"; do
-  if ! grep -qxF "${ENV_SOURCE_LINE}" "${STARTUP_FILE}" 2>/dev/null; then
-    printf '\n%s\n' "${ENV_SOURCE_LINE}" >> "${STARTUP_FILE}"
+for RC_FILE in "${HOME}/.zshrc" "${HOME}/.bashrc"; do
+  if ! grep -qxF "${ENV_SOURCE_LINE}" "${RC_FILE}" 2>/dev/null; then
+    printf '\n%s\n' "${ENV_SOURCE_LINE}" >> "${RC_FILE}"
   fi
 done
 
-if [ -x "$(command -v zsh)" ]; then
-  echo "==> Setting zsh as the default shell"
-  sudo chsh -s "$(which zsh)" "$(whoami)"
-fi
+set +u
+source "${ENV_FILE}"
+set -u
+
+# ── Builds ───────────────────────────────────────────────────────────────────
+#
+# build <source dir> [install command prefix, e.g. sudo]
+build() {
+  local src="$1"
+  shift
+  echo "==> Building $(basename "${src}") with ${BUILD_JOBS} jobs"
+  rm -rf "${src}/build"
+  cmake -S "${src}" -B "${src}/build" \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_INSTALL_PREFIX="${INSTALL_DIR}"
+  cmake --build "${src}/build"
+  "$@" cmake --install "${src}/build"
+}
+
+# mc_rtc controllers install next to mc_rtc itself (MC_RTC_LIBDIR and
+# MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
+# ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
+build "${SVLR_DIR}/mc_hand_eye_calib_controller" sudo
+build "${SVLR_DIR}/svlr_msgs"
+
+# MCControlRtde ignores LD_LIBRARY_PATH (it has file capabilities), so register
+# the workspace libraries (svlr_msgs, needed by MCSVLRController) with ldconfig.
+echo "${INSTALL_DIR}/lib" | sudo tee /etc/ld.so.conf.d/mc_svlr-workspace.conf > /dev/null
+sudo ldconfig
+
+build "${PROJECT_DIR}" sudo
 
 echo "==> Done."

@@ -6,7 +6,7 @@ set -euo pipefail
 export PATH="/opt/pixi/bin:${PATH}"
 
 PROJECT_DIR="${HOME}/mc_svlr"
-SVLR_DIR="${HOME}/svlr_tools"
+SVLR_DIR="${PROJECT_DIR}/svlr_tools"
 INSTALL_DIR="${HOME}/workspace/install"
 EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
 PIXI_ENVS_DIR="${HOME}/.pixi-envs"
@@ -70,6 +70,17 @@ fi
 echo "==> Importing SVLR repositories"
 vcs import --workers 1 "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
 vcs pull --workers 1 "${SVLR_DIR}"
+
+echo "==> Initializing repository submodules"
+
+while IFS= read -r git_dir; do
+  repo_dir="$(dirname "${git_dir}")"
+
+  echo "==> Updating submodules in ${repo_dir}"
+
+  git -C "${repo_dir}" submodule sync --recursive
+  git -C "${repo_dir}" submodule update --init --recursive
+done < <(find "${SVLR_DIR}" -mindepth 2 -maxdepth 2 -name .git -print)
 
 # ── Shell environment ────────────────────────────────────────────────────────
 echo "==> Writing ${ENV_FILE}"

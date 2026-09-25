@@ -9,7 +9,7 @@
     "type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,consistency=cached",
     // svlr
     // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
-    "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/svlr_tools,type=bind,consistency=cached",
+    "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/mc_svlr/svlr_tools,type=bind,consistency=cached",
     "source=svlr-pixi-env,target=/home/vscode/.pixi-envs,type=volume",
     "source=svlr-pixi-cache,target=/home/vscode/.cache/rattler,type=volume",
     "source=/sys/bus,target=/sys/bus,type=bind,consistency=cached",
@@ -26,7 +26,7 @@
     // Uncomment for containers requiring use of nvidia GPUs
     // You will need to install NVIDIA Container Toolkit first
     // "--runtime=nvidia",
-    // "--gpus=all",
+    "--gpus=all",
     "--ulimit=rtprio=99:99",
     "--ulimit=memlock=100000000000:100000000000",
   ],

@@ -40,6 +40,8 @@ ur10:
 
 # Implement some additional text states
 states:
+  SVLR::WaitForStart:
+    base: WaitForStart
   SVLR::InitialPose:
     base: MetaTasks
     tasks:
@@ -65,8 +67,9 @@ states:
 
 # Transitions map
 transitions:
+- [SVLR::WaitForStart, Start, SVLR::InitialPose, Auto]
 - [SVLR::InitialPose, OK, SVLR::Actions, Auto]
 - [SVLR::Actions, ActionsDone, SVLR::InitialPose, Auto]
 
 # Initial state
-init: SVLR::InitialPose
+init: SVLR::WaitForStart

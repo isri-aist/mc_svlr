@@ -3,12 +3,15 @@
 # writes the shell environment and builds the SVLR dependencies.
 set -euo pipefail
 
+export PATH="/opt/pixi/bin:${PATH}"
+
 PROJECT_DIR="${HOME}/mc_svlr"
 SVLR_DIR="${HOME}/svlr_tools"
 INSTALL_DIR="${HOME}/workspace/install"
 EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
 PIXI_ENVS_DIR="${HOME}/.pixi-envs"
 ENV_FILE="${HOME}/.mc_svlr_env"
+PIXI_BIN="/opt/pixi/bin/pixi"
 
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
@@ -19,12 +22,33 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
 # when fresh; DevPod does not fix this, so take ownership here.
 mkdir -p "${INSTALL_DIR}" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
 sudo chown -R "$(id -u):$(id -g)" \
-  "${HOME}/workspace" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
+  "${HOME}/workspace" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
 
-# Keep pixi environments on the svlr-pixi-env volume instead of in each
-# project's .pixi/ directory, so vcstool can clone into an empty svlr_tools.
-mkdir -p "${HOME}/.config/pixi"
-echo "detached-environments = \"${PIXI_ENVS_DIR}\"" > "${HOME}/.config/pixi/config.toml"
+# ── Pixi ─────────────────────────────────────────────────────────────────────
+echo "==> Configuring Pixi"
+
+if [ ! -x "${PIXI_BIN}" ]; then
+  echo "ERROR: Pixi executable does not exist at ${PIXI_BIN}" >&2
+  echo "PATH=${PATH}" >&2
+  exit 1
+fi
+
+echo "==> Using Pixi: ${PIXI_BIN}"
+"${PIXI_BIN}" --version
+
+PIXI_CONFIG_DIR="${HOME}/.config/pixi"
+PIXI_CONFIG_FILE="${PIXI_CONFIG_DIR}/config.toml"
+
+mkdir -p "${PIXI_CONFIG_DIR}"
+
+cat > "${PIXI_CONFIG_FILE}" <<EOF
+detached-environments = "${PIXI_ENVS_DIR}"
+EOF
+
+echo "==> Pixi configuration"
+cat "${PIXI_CONFIG_FILE}"
+
+"${PIXI_BIN}" config list | grep -F detached-environments
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #
@@ -55,7 +79,7 @@ if [ -n "\${ZSH_VERSION:-}" ]; then
 else
   source "/opt/ros/${ROS_DISTRO}/setup.bash"
 fi
-export PATH="${PROJECT_DIR}/build/bin:${INSTALL_DIR}/bin:\${PATH}"
+export PATH="/opt/pixi/bin:${PROJECT_DIR}/build/bin:${INSTALL_DIR}/bin:\${PATH}"
 export CMAKE_PREFIX_PATH="${INSTALL_DIR}:${EXTRA_DEPS_PREFIX}:\${CMAKE_PREFIX_PATH:-}"
 export AMENT_PREFIX_PATH="${INSTALL_DIR}:\${AMENT_PREFIX_PATH:-}"
 export LD_LIBRARY_PATH="${INSTALL_DIR}/lib:${EXTRA_DEPS_PREFIX}/lib:\${LD_LIBRARY_PATH:-}"

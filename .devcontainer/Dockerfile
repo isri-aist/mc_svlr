@@ -104,6 +104,19 @@ RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
          > /etc/ld.so.conf.d/ros-${ROS_DISTRO}.conf \
     && ldconfig
 
+# ── Pixi ──────────────────────────────────────────────
+ARG PIXI_VERSION=latest
+
+# ENV PIXI_HOME=/opt/pixi
+# ENV PIXI_NO_PATH_UPDATE=1
+ENV PATH="${PIXI_HOME}/bin:${PATH}"
+
+RUN export PIXI_VERSION="${PIXI_VERSION}" \
+    PIXI_HOME="/opt/pixi" \
+    PIXI_NO_PATH_UPDATE=1 \
+    && curl -fsSL https://pixi.sh/install.sh | bash \
+    && /opt/pixi/bin/pixi --version
+
 USER ${USERNAME}
 
 # Shared install prefix for source-built dependencies (see post-create.sh).

@@ -23,5 +23,5 @@ RTDE:
   ControlMode: Position # Position/Velocity/Torque
 
   ur5e: # Name of the robot in the controller
-    ip: "192.168.1.3" # Replace with the robot IP
+    ip: 150.18.227.205
     driver: "ur_rtde"

@@ -11,7 +11,9 @@
     // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
     "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/mc_svlr/svlr_tools,type=bind,consistency=cached",
     "source=svlr-pixi-env,target=/home/vscode/.pixi-envs,type=volume",
-    "source=svlr-pixi-cache,target=/home/vscode/.cache/rattler,type=volume",
+    "source=svlr-cache,target=/home/vscode/.cache,type=volume",
+    "source=svlr-ollama,target=/home/vscode/.ollama,type=volume",
+
     "source=/sys/bus,target=/sys/bus,type=bind,consistency=cached",
     "source=/sys/devices,target=/sys/devices,type=bind,consistency=cached",
     "source=/dev,target=/dev,type=bind",

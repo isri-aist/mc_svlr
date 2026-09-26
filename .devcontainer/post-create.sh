@@ -24,7 +24,7 @@ mkdir -p "${INSTALL_DIR}" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattl
 sudo chown -R "$(id -u):$(id -g)" \
   "${HOME}/workspace" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
 
-# ── Pixi ─────────────────────────────────────────────────────────────────────
+# ── SVLR ─────────────────────────────────────────────────────────────────────
 echo "==> Configuring Pixi"
 
 if [ ! -x "${PIXI_BIN}" ]; then
@@ -49,6 +49,16 @@ echo "==> Pixi configuration"
 cat "${PIXI_CONFIG_FILE}"
 
 "${PIXI_BIN}" config list | grep -F detached-environments
+
+mkdir -p "${HOME}/.ollama"
+
+sudo chown -R "$(id -u):$(id -g)" "${HOME}/.ollama"
+
+mkdir -p \
+  "${HOME}/.cache/rattler" \
+  "${HOME}/.cache/huggingface"
+
+sudo chown -R "$(id -u):$(id -g)" "${HOME}/.cache"
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #

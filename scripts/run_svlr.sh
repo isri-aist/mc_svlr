@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export MPLCONFIGDIR="/tmp/matplotlib-${USER}"
+mkdir -p "${MPLCONFIGDIR}"
+
 unset COLCON_CURRENT_PREFIX
 unset AMENT_CURRENT_PREFIX
 
+set +u
 source /opt/ros/jazzy/setup.bash
+set -u
 
 SVLR_DIR="${HOME}/mc_svlr/svlr_tools/svlr_private"
 

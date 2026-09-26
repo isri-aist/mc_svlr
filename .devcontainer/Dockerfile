@@ -98,7 +98,7 @@ RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
     && build https://github.com/isri-aist/mc_ur5e_description.git mc_ur5e_description \
     && build https://github.com/isri-aist/mc_ur5e.git mc_ur5e \
     && build https://github.com/jrl-umi3218/ur_modern_driver.git ur_modern_driver \
-    && build https://github.com/khangtpham25/mc_rtde.git mc_rtde \
+    && build https://github.com/isri-aist/mc_rtde.git mc_rtde \
     && printf '%s\n' \
          /opt/ros/${ROS_DISTRO}/lib \
          /opt/ros/${ROS_DISTRO}/lib/x86_64-linux-gnu \

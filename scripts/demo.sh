@@ -24,12 +24,13 @@ start_process() {
   echo "    PID $! | log: ${LOG_DIR}/${name}.log"
 }
 
-cleanup() {
+cleanup()
+{
   local status=$?
   trap - EXIT INT TERM
 
   echo
-  echo "==> Stopping demo processes"
+  echo "==> CLosing demo processes"
 
   for pid in "${PIDS[@]}"; do
     if kill -0 "${pid}" 2>/dev/null; then
@@ -37,12 +38,18 @@ cleanup() {
     fi
   done
 
+  # Allow up to five seconds for graceful shutdown.
   for _ in {1..25}; do
     local running=false
 
     for pid in "${PIDS[@]}"; do
       if kill -0 "${pid}" 2>/dev/null; then
-        running=true
+        # A zombie has exited but still needs to be reaped.
+        if [[ "$(ps -o stat= -p "${pid}" 2>/dev/null)" == Z* ]]; then
+          wait "${pid}" 2>/dev/null || true
+        else
+          running=true
+        fi
       fi
     done
 
@@ -59,6 +66,13 @@ cleanup() {
   for i in "${!PIDS[@]}"; do
     if kill -0 "${PIDS[$i]}" 2>/dev/null; then
       echo "  ${NAMES[$i]}: PID ${PIDS[$i]}" >&2
+    fi
+  done
+
+  # Reap every child that has exited.
+  for pid in "${PIDS[@]}"; do
+    if ! kill -0 "${pid}" 2>/dev/null; then
+      wait "${pid}" 2>/dev/null || true
     fi
   done
 

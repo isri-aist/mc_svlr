@@ -49,4 +49,8 @@ private:
   int action_counter_;
 
   sva::PTransformd gripper_pose_w;
+
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr batch_done_sub_;
+  std::atomic<bool> batch_done_{false};
+  void batchDoneCallback(const std_msgs::msg::Bool::SharedPtr msg);
 };

@@ -40,6 +40,10 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
   gripper_cmd_pub = node_->create_publisher<std_msgs::msg::Int16>(gripper_topic_, 10);
   end_of_actions_pub = node_->create_publisher<std_msgs::msg::Bool>("/end_of_actions", 10);
 
+  batch_done_ = false;
+  batch_done_sub_ = node_->create_subscription<std_msgs::msg::Bool>(
+      "/svlr/batch_done", 10, std::bind(&SVLRAction::batchDoneCallback, this, std::placeholders::_1));
+
   _executor = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
   _executor->add_node(node_);
   _ros_thread = std::thread(
@@ -73,6 +77,13 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
 
 bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
 {
+  if(batch_done_)
+  {
+    batch_done_ = false;
+    output("BatchDone");
+    return true;
+  }
+
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
 
   if(running_actions_)
@@ -124,17 +135,18 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
     }
     else
     {
+      std_msgs::msg::Bool msg;
+      msg.data = true;
+      end_of_actions_pub->publish(msg);
+
+      actions_.actions.clear();
+      action_counter_ = 0;
       running_actions_ = false;
-      std::thread t(
-          [this]()
-          {
-            std_msgs::msg::Bool msg;
-            msg.data = true;
-            end_of_actions_pub->publish(msg);
-          });
-      t.join();
-      output("ActionsDone");
-      return true;
+      gripper_moved_ = true;
+
+      mc_rtc::log::info("Low-level action complete; waiting for next action");
+
+      return false;
     }
   }
 
@@ -156,6 +168,9 @@ void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
   end_of_actions_pub.reset();
   actions_sub_.reset();
 
+  batch_done_sub_.reset();
+  batch_done_ = false;
+
   ctl.solver().removeTask(end_effector_task_);
 
   if(_ros_thread.joinable())
@@ -176,6 +191,14 @@ void SVLRAction::actionsCallback(const std::shared_ptr<const svlr_msgs::msg::Act
     std::unique_lock<std::mutex> lock(actions_mutex);
     actions_ = *msg;
     running_actions_ = true;
+  }
+}
+
+void SVLRAction::batchDoneCallback(const std_msgs::msg::Bool::SharedPtr msg)
+{
+  if(msg->data)
+  {
+    batch_done_ = true;
   }
 }
 

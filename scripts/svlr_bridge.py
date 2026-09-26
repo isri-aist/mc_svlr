@@ -95,9 +95,50 @@ class SVLRBridge(Node):
         else:
             print("[bridge] Robotiq support disabled")
 
-    def end_action_callback(self, msg: Bool) -> None:
+        self.batch_done_pub = self.create_publisher(Bool, "/svlr/batch_done", 10,)
+        self.batch_idle_timeout = 1.0
+        self.batch_timer = None
+
+    def cancel_batch_timer(self):
+        with self.lock:
+            timer = self.batch_timer
+            self.batch_timer = None
+
+        if timer is not None:
+            timer.cancel()
+
+
+    def arm_batch_timer(self):
+        self.cancel_batch_timer()
+
+        timer = threading.Timer(
+            self.batch_idle_timeout,
+            self.publish_batch_done,
+        )
+        timer.daemon = True
+
+        with self.lock:
+            self.batch_timer = timer
+
+        timer.start()
+
+
+    def publish_batch_done(self):
+        msg = Bool()
+        msg.data = True
+        self.batch_done_pub.publish(msg)
+
+        with self.lock:
+            self.batch_timer = None
+
+        print("[bridge] No next action received; batch complete")
+
+    def end_action_callback(self, msg):
         with self.lock:
             self.end_action = bool(msg.data)
+
+        if msg.data:
+            self.arm_batch_timer()
 
     def pose_callback(self, msg: Pose) -> None:
         with self.lock:
@@ -152,6 +193,7 @@ class SVLRBridge(Node):
 
     def publish_action(self, payload: dict[str, Any]) -> None:
         print(f"[bridge] action payload={payload!r}")
+        self.cancel_batch_timer()
 
         action = Action()
         pose = payload.get("pos_end_effector")

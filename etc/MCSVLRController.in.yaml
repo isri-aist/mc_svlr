@@ -72,7 +72,7 @@ states:
 transitions:
 - [SVLR::WaitForStart, Start, SVLR::InitialPose, Auto]
 - [SVLR::InitialPose, OK, SVLR::Actions, Auto]
-- [SVLR::Actions, ActionsDone, SVLR::InitialPose, Auto]
+- [SVLR::Actions, BatchDone, SVLR::InitialPose, Auto]
 
 # Initial state
 init: SVLR::WaitForStart

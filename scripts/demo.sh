@@ -30,14 +30,36 @@ cleanup() {
 
   echo
   echo "==> Stopping demo processes"
+
   for pid in "${PIDS[@]}"; do
     if kill -0 "${pid}" 2>/dev/null; then
-      kill -- "-${pid}" 2>/dev/null || true
+      kill -INT -- "-${pid}" 2>/dev/null || true
     fi
   done
 
-  for pid in "${PIDS[@]}"; do
-    wait "${pid}" 2>/dev/null || true
+  for _ in {1..25}; do
+    local running=false
+
+    for pid in "${PIDS[@]}"; do
+      if kill -0 "${pid}" 2>/dev/null; then
+        running=true
+      fi
+    done
+
+    if [[ "${running}" == false ]]; then
+      echo "==> Demo processes stopped"
+      exit "${status}"
+    fi
+
+    sleep 0.2
+  done
+
+  echo "WARNING: Some processes did not stop after SIGINT:" >&2
+
+  for i in "${!PIDS[@]}"; do
+    if kill -0 "${PIDS[$i]}" 2>/dev/null; then
+      echo "  ${NAMES[$i]}: PID ${PIDS[$i]}" >&2
+    fi
   done
 
   exit "${status}"

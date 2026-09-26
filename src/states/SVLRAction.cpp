@@ -89,29 +89,36 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
 
       if((ctl.robot().frame("wrist_3_link").position().translation() - gripper_pose_w.translation()).norm() < 4e-3)
       {
-        if(!gripper_thread_.joinable())
+        const auto currentIndex = action_counter_;
+        const auto gripperCommand = actions_.actions.at(currentIndex).gripper_cmd;
+
+        if(gripperCommand.data >= 0)
         {
-          const auto currentIndex = action_counter_;
-          const auto gripperCommand = actions_.actions.at(currentIndex).gripper_cmd;
+          if(!gripper_thread_.joinable())
+          {
+            mc_rtc::log::info("Gripper command: {}", gripperCommand.data);
 
-          mc_rtc::log::info("Gripper command: {}", gripperCommand.data);
+            gripper_thread_ = std::thread(
+                [this, gripperCommand]()
+                {
+                  gripper_cmd_pub->publish(gripperCommand);
 
-          mc_rtc::log::info("Moving to the next pose {}", currentIndex);
+                  std::this_thread::sleep_for(std::chrono::milliseconds(1500));
 
-          gripper_thread_ = std::thread(
-              [this, gripperCommand]()
-              {
-                gripper_cmd_pub->publish(gripperCommand);
-
-                std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-
-                gripper_moved_ = true;
-                action_counter_++;
-              });
+                  gripper_moved_ = true;
+                  action_counter_++;
+                });
+          }
+          else
+          {
+            gripper_thread_.join();
+          }
         }
         else
         {
-          gripper_thread_.join();
+          // Pose-only action: no gripper thread.
+          gripper_moved_ = true;
+          action_counter_++;
         }
       }
     }
@@ -139,6 +146,11 @@ void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
   running_actions_ = false;
   action_counter_ = 0;
+
+  if(gripper_thread_.joinable())
+  {
+    gripper_thread_.join();
+  }
 
   gripper_cmd_pub.reset();
   end_of_actions_pub.reset();

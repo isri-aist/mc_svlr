@@ -193,9 +193,12 @@ class SVLRBridge(Node):
 
         # SVLR sends gripper opening in metres: 0.08=open, 0.0=closed.
         # svlr_msgs carries the converted raw Robotiq position: 0=open, 255=closed.
-        opening_m = float(payload.get("gripper", 0.08))
-        ratio = max(0.0, min(1.0, opening_m / 0.08))
-        action.gripper_cmd.data = round(255 + ratio * (0 - 255))
+        if "gripper" in payload:
+            opening_m = float(payload["gripper"])
+            ratio = max(0.0, min(1.0, opening_m / 0.08))
+            action.gripper_cmd.data = round(255 * (1.0 - ratio))
+        else:
+            action.gripper_cmd.data = -1
 
         actions = Actions()
         actions.actions = [action]

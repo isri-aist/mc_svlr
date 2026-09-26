@@ -20,9 +20,12 @@ export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
 #
 # Named volumes (and the mount points Docker creates for them) are root-owned
 # when fresh; DevPod does not fix this, so take ownership here.
-mkdir -p "${INSTALL_DIR}" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
+sudo mkdir -p "${INSTALL_DIR}" "${SVLR_DIR}" "${PIXI_ENVS_DIR}" \
+  "${HOME}/.cache/rattler" \
+  "${HOME}/.cache/huggingface" \
+  "${HOME}/.ollama"
 sudo chown -R "$(id -u):$(id -g)" \
-  "${HOME}/workspace" "${PIXI_ENVS_DIR}" "${HOME}/.cache/rattler"
+  "${HOME}/workspace" "${PIXI_ENVS_DIR}" "${HOME}/.cache" "${HOME}/.ollama"
 
 # ── SVLR ─────────────────────────────────────────────────────────────────────
 echo "==> Configuring Pixi"
@@ -49,15 +52,6 @@ echo "==> Pixi configuration"
 cat "${PIXI_CONFIG_FILE}"
 
 "${PIXI_BIN}" config list | grep -F detached-environments
-
-mkdir -p \
-  "${HOME}/.cache/rattler" \
-  "${HOME}/.cache/huggingface" \
-  "${HOME}/.ollama"
-
-sudo chown -R "$(id -u):$(id -g)" \
-  "${HOME}/.cache" \
-  "${HOME}/.ollama"
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #

@@ -16,4 +16,9 @@ exec pixi run python main.py \
   --disable-startup-init-pose \
   --gradio-server-name 0.0.0.0 \
   --gradio-port 7860 \
+  \
+  --segmentation-backend grounded_sam2 \
+  --llm_name qwen3.5:27b \
+  --vlm_name qwen3.5:27b \
+  --vlm_object_preset none \
   "$@"

@@ -91,12 +91,20 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
       {
         if(!gripper_thread_.joinable())
         {
+          const auto currentIndex = action_counter_;
+          const auto gripperCommand = actions_.actions.at(currentIndex).gripper_cmd;
+
+          mc_rtc::log::info("Gripper command: {}", gripperCommand.data);
+
+          mc_rtc::log::info("Moving to the next pose {}", currentIndex);
+
           gripper_thread_ = std::thread(
-              [this]()
+              [this, gripperCommand]()
               {
-                gripper_cmd_pub->publish(actions_.actions[action_counter_].gripper_cmd);
-                // TODO: blocking main thread ?
+                gripper_cmd_pub->publish(gripperCommand);
+
                 std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+
                 gripper_moved_ = true;
                 action_counter_++;
               });
@@ -105,9 +113,6 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
         {
           gripper_thread_.join();
         }
-
-        mc_rtc::log::info("Gripper command: {}", actions_.actions[action_counter_].gripper_cmd.data);
-        mc_rtc::log::info("Moving to the next pose {}", action_counter_);
       }
     }
     else

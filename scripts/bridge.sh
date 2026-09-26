@@ -14,4 +14,8 @@ export LD_LIBRARY_PATH="${HOME}/workspace/install/lib:${LD_LIBRARY_PATH:-}"
 exec /usr/bin/python3 \
   "${HOME}/mc_svlr/scripts/svlr_bridge.py" \
   --host 127.0.0.1 \
-  --port 8000
+  --port 8000 \
+  --robot-ip 150.18.227.205 \
+  --gripper-port 63352 \
+  --gripper-speed 255 \
+  --gripper-force 64

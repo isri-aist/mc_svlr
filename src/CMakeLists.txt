@@ -5,8 +5,7 @@ set(controller_HDR MCSVLRController.h)
 add_library(${PROJECT_NAME} SHARED ${controller_SRC} ${controller_HDR})
 set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS
                                                  "-DMCSVLRController_EXPORTS")
-target_link_libraries(${PROJECT_NAME} PUBLIC mc_rtc::mc_control_fsm
-                                             mc_rtc::mc_rtc_ros)
+target_link_libraries(${PROJECT_NAME} mc_rtc::mc_control_fsm mc_rtc::mc_rtc_ros)
 
 ament_target_dependencies(${PROJECT_NAME} rclcpp geometry_msgs)
 

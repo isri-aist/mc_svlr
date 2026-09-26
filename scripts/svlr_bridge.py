@@ -154,28 +154,25 @@ class SVLRBridge(Node):
         action = Action()
         pose = payload.get("pos_end_effector")
 
+        with self.lock:
+            current_pose = (
+                list(self.current_pose)
+                if self.current_pose is not None
+                else None
+            )
+
+        if current_pose is None:
+            raise ValueError(
+                "Cannot execute action before /current_pose is received"
+            )
+
         if pose is None:
-            with self.lock:
-                current_pose = (
-                    list(self.current_pose)
-                    if self.current_pose is not None
-                    else None
-                )
+            # Gripper-only action: preserve the complete current pose.
+            # current_pose: [x, y, z, qx, qy, qz, qw]
+            action.pose.position.x = float(current_pose[0])
+            action.pose.position.y = float(current_pose[1])
+            action.pose.position.z = float(current_pose[2])
 
-            if current_pose is None:
-                raise ValueError(
-                    "Cannot execute gripper-only action before "
-                    "/current_pose is received"
-                )
-
-            # Cached pose: [x, y, z, qx, qy, qz, qw]
-            action.pose.position.x = current_pose[0]
-            action.pose.position.y = current_pose[1]
-            action.pose.position.z = current_pose[2]
-            action.pose.orientation.x = current_pose[3]
-            action.pose.orientation.y = current_pose[4]
-            action.pose.orientation.z = current_pose[5]
-            action.pose.orientation.w = current_pose[6]
         else:
             if not isinstance(pose, list) or len(pose) != 7:
                 raise ValueError(
@@ -183,14 +180,16 @@ class SVLRBridge(Node):
                     "[x, y, z, qw, qx, qy, qz]"
                 )
 
-            # SVLR action convention: [x, y, z, qw, qx, qy, qz]
+            # Position comes from SVLR.
             action.pose.position.x = float(pose[0])
             action.pose.position.y = float(pose[1])
             action.pose.position.z = float(pose[2])
-            action.pose.orientation.w = float(pose[3])
-            action.pose.orientation.x = float(pose[4])
-            action.pose.orientation.y = float(pose[5])
-            action.pose.orientation.z = float(pose[6])
+
+        # Temporarily preserve the current orientation for every action.
+        action.pose.orientation.x = float(current_pose[3])
+        action.pose.orientation.y = float(current_pose[4])
+        action.pose.orientation.z = float(current_pose[5])
+        action.pose.orientation.w = float(current_pose[6])
 
         # SVLR sends gripper opening in metres: 0.08=open, 0.0=closed.
         # svlr_msgs carries the converted raw Robotiq position: 0=open, 255=closed.

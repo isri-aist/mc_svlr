@@ -12,6 +12,12 @@
     "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/mc_svlr/svlr_tools,type=bind,consistency=cached",
     "source=svlr-pixi-env,target=/home/vscode/.pixi-envs,type=volume",
     "source=svlr-cache,target=/home/vscode/.cache,type=volume",
+    // consider run the following command to move ollama models to docker volume setup
+    // docker run --rm \
+    //   --mount type=bind,source="${HOME}/.ollama",target=/source,readonly \
+    //   --mount type=volume,source=svlr-ollama,target=/destination \
+    //   alpine \
+    //   sh -c 'cp -a /source/. /destination/'
     "source=svlr-ollama,target=/home/vscode/.ollama,type=volume",
 
     "source=/sys/bus,target=/sys/bus,type=bind,consistency=cached",

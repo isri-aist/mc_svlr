@@ -50,15 +50,14 @@ cat "${PIXI_CONFIG_FILE}"
 
 "${PIXI_BIN}" config list | grep -F detached-environments
 
-mkdir -p "${HOME}/.ollama"
-
-sudo chown -R "$(id -u):$(id -g)" "${HOME}/.ollama"
-
 mkdir -p \
   "${HOME}/.cache/rattler" \
-  "${HOME}/.cache/huggingface"
+  "${HOME}/.cache/huggingface" \
+  "${HOME}/.ollama"
 
-sudo chown -R "$(id -u):$(id -g)" "${HOME}/.cache"
+sudo chown -R "$(id -u):$(id -g)" \
+  "${HOME}/.cache" \
+  "${HOME}/.ollama"
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #

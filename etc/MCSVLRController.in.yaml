@@ -32,7 +32,7 @@ collisions:
   useMinimal: true
 
 # Some options for a specific robot
-ur10:
+ur5e:
   posture:
     stiffness: 1
     damping: 30
@@ -57,7 +57,7 @@ states:
           wrist_2_joint: [ -1.5714945 ]
           wrist_3_joint: [ 3.14159 ]
         completion:
-          eval: 2e-3
+          eval: 0.1
 
   SVLR::MoveGripper:
     base: MoveGripper

@@ -161,11 +161,15 @@ def make_handler(bridge, server):
                     self.send_json(404, {"ok": False, "error": "not found"})
 
             except Exception as exc:
+                print(f"[bridge] rejected payload: {payload!r}")
+                print(f"[bridge] error: {type(exc).__name__}: {exc}")
+
                 self.send_json(
                     400,
                     {
                         "ok": False,
                         "error": f"{type(exc).__name__}: {exc}",
+                        "payload": payload,
                     },
                 )
 

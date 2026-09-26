@@ -51,28 +51,30 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # ── Build tooling and SVLR system dependencies ───────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential \
-      cmake \
       ccache \
+      clang-format \
+      cmake \
       gdb \
       git \
-      clang-format \
-      pre-commit \
-      openssh-client \
-      pkg-config \
-      python3-vcstool \
-      protobuf-compiler \
-      libprotobuf-dev \
-      libgtest-dev \
-      libnanomsg-dev \
-      libltdl-dev \
       libboost-program-options-dev \
       libboost-thread-dev \
+      libgtest-dev \
+      libltdl-dev \
+      libnanomsg-dev \
+      libprotobuf-dev \
+      openssh-client \
+      pkg-config \
+      pre-commit \
+      protobuf-compiler \
+      python3-vcstool \
+      wget \
       # Ceres
-      libgoogle-glog-dev libgflags-dev \
       libatlas-base-dev \
-      libeigen3-dev \
-      libsuitesparse-dev \
       libceres-dev \
+      libeigen3-dev \
+      libgflags-dev \
+      libgoogle-glog-dev \
+      libsuitesparse-dev \
       # mc_hand_eye_calib_controller
       libopencv-dev \
       ros-${ROS_DISTRO}-cv-bridge \

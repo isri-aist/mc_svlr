@@ -151,6 +151,8 @@ class SVLRBridge(Node):
                 )
 
     def publish_action(self, payload: dict[str, Any]) -> None:
+        print(f"[bridge] action payload={payload!r}")
+
         action = Action()
         pose = payload.get("pos_end_effector")
 
@@ -301,7 +303,8 @@ def make_handler(bridge: SVLRBridge, server: ThreadingHTTPServer):
                 )
 
         def log_message(self, format_string: str, *args: Any) -> None:
-            print("[HTTP] " + format_string % args)
+            # print("[HTTP] " + format_string % args)
+            pass
 
     return Handler
 

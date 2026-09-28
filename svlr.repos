@@ -9,6 +9,5 @@ repositories:
     version: main
   mc_hand_eye_calib_controller:
     type: git
-    url: git@github.com:khangtpham25/mc_hand_eye_calib_controller.git
-    version: feat/ceatec-demo
-
+    url: git@github.com:isri-aist/mc_hand_eye_calib_controller.git
+    version: main

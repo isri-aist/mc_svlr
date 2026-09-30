@@ -21,4 +21,5 @@ exec pixi run python main.py \
   --llm_name qwen3.5:27b \
   --vlm_name qwen3.5:27b \
   --vlm_object_preset none \
+  --enable-manual-control \
   "$@"

@@ -16,7 +16,7 @@
 #    define MCSVLRController_DLLEXPORT
 #    define MCSVLRController_DLLLOCAL
 #  endif // __GNUC__ >= 4
-#endif // defined _WIN32 || defined __CYGWIN__
+#endif   // defined _WIN32 || defined __CYGWIN__
 
 #ifdef MCSVLRController_STATIC
 // If one is using the library statically, get rid of

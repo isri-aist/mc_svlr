@@ -1,0 +1,13 @@
+repositories:
+  svlr_private:
+    type: git
+    url: git@github.com:khangtpham25/svlr_private.git
+    version: feat/ur7e
+  svlr_msgs:
+    type: git
+    url: git@github.com:bastien-muraccioli/svlr_msgs.git
+    version: main
+  mc_hand_eye_calib_controller:
+    type: git
+    url: git@github.com:isri-aist/mc_hand_eye_calib_controller.git
+    version: main

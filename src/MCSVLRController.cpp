@@ -1,15 +1,98 @@
 #include "MCSVLRController.h"
 
-MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt,
-                                   const mc_rtc::Configuration &config)
-    : mc_control::fsm::Controller(rm, dt, config) {
+#include <mc_rtc/logging.h>
+#include <mc_rtc_ros/ros.h>
 
-  mc_rtc::log::success("MCSVLRController init done ");
+#include <Eigen/Geometry>
+
+#include <chrono>
+
+MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const mc_rtc::Configuration & config)
+: mc_control::fsm::Controller(rm, dt, config)
+{
+  ros_node_ = mc_rtc::ROSBridge::get_node_handle();
+
+  if(!ros_node_)
+  {
+    mc_rtc::log::warning("ROS node is unavailable, /current_pose will not be published");
+  }
+  else
+  {
+    pose_pub_ = ros_node_->create_publisher<geometry_msgs::msg::Pose>("/current_pose", 10);
+
+    pose_thread_running_ = true;
+    pose_thread_ = std::thread([this]() { posePublisherLoop(); });
+  }
+
+  mc_rtc::log::success("MCSVLRController init done");
 }
 
-bool MCSVLRController::run() { return mc_control::fsm::Controller::run(); }
+MCSVLRController::~MCSVLRController()
+{
+  pose_thread_running_ = false;
 
-void MCSVLRController::reset(
-    const mc_control::ControllerResetData &reset_data) {
+  if(pose_thread_.joinable())
+  {
+    pose_thread_.join();
+  }
+
+  pose_pub_.reset();
+  ros_node_.reset();
+}
+
+bool MCSVLRController::run()
+{
+  const bool result = mc_control::fsm::Controller::run();
+
+  if(robot().hasFrame("wrist_3_link") && pose_mutex_.try_lock())
+  {
+    const sva::PTransformd & X_0_wrist = robot().frame("wrist_3_link").position();
+
+    const Eigen::Vector3d & translation = X_0_wrist.translation();
+
+    Eigen::Quaterniond orientation(X_0_wrist.rotation());
+
+    orientation.normalize();
+
+    latest_pose_.position.x = translation.x();
+    latest_pose_.position.y = translation.y();
+    latest_pose_.position.z = translation.z();
+
+    latest_pose_.orientation.x = orientation.x();
+    latest_pose_.orientation.y = orientation.y();
+    latest_pose_.orientation.z = orientation.z();
+    latest_pose_.orientation.w = orientation.w();
+
+    pose_ready_ = true;
+    pose_mutex_.unlock();
+  }
+
+  return result;
+}
+
+void MCSVLRController::reset(const mc_control::ControllerResetData & reset_data)
+{
   mc_control::fsm::Controller::reset(reset_data);
+}
+
+void MCSVLRController::posePublisherLoop()
+{
+  using namespace std::chrono_literals;
+
+  while(pose_thread_running_)
+  {
+    if(pose_ready_ && pose_pub_)
+    {
+      geometry_msgs::msg::Pose pose;
+
+      {
+        std::lock_guard<std::mutex> lock(pose_mutex_);
+        pose = latest_pose_;
+      }
+
+      pose_pub_->publish(pose);
+    }
+
+    std::this_thread::sleep_for(50ms);
+  }
 }

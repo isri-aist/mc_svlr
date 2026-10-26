@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export MPLCONFIGDIR="/tmp/matplotlib-${USER}"
+mkdir -p "${MPLCONFIGDIR}"
+
+SVLR_DIR="${HOME}/mc_svlr/svlr_tools/svlr_private"
+cd "${SVLR_DIR}"
+
+exec pixi run python main.py \
+  --robot_name UR7e \
+  --http_server 127.0.0.1 \
+  --port 8000 \
+  --use_camera_without_ros \
+  --use_depth_camera \
+  --disable-startup-init-pose \
+  --gradio-server-name 0.0.0.0 \
+  --gradio-port 7860 \
+  \
+  --segmentation-backend grounded_sam2 \
+  --llm_name qwen3.5:27b \
+  --vlm_name qwen3.5:27b \
+  --vlm_object_preset none \
+  --enable-manual-control \
+  "$@"

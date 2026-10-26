@@ -32,27 +32,32 @@ collisions:
   useMinimal: true
 
 # Some options for a specific robot
-ur10:
+ur5e:
   posture:
     stiffness: 1
     damping: 30
     weight: 1
 
 # Implement some additional text states
-states: 
+states:
+  SVLR::WaitForStart:
+    base: WaitForStart
   SVLR::InitialPose:
     base: MetaTasks
     tasks:
       InitialPoseMove:
-        type: body6d
-        frame: wrist_3_link
-        dimWeight: [1000, 1000, 1000, 100, 100, 100]
-        damping: 30
-        stiffness: 1
-        orientation: [0.01, 0.78, -0.63, 0.01]
-        position: [0.33, 0.60, 0.47]
+        type: posture
+        stiffness: 10
+        weight: 100
+        target:
+          shoulder_pan_joint: [ 4.71239 ]
+          shoulder_lift_joint: [ -1.3938199 ]
+          elbow_joint: [ 0.97651172 ]
+          wrist_1_joint: [ -1.1534881 ]
+          wrist_2_joint: [ -1.5714945 ]
+          wrist_3_joint: [ 3.14159 ]
         completion:
-          eval: 2e-3
+          eval: 0.1
 
   SVLR::MoveGripper:
     base: MoveGripper
@@ -65,8 +70,9 @@ states:
 
 # Transitions map
 transitions:
+- [SVLR::WaitForStart, Start, SVLR::InitialPose, Auto]
 - [SVLR::InitialPose, OK, SVLR::Actions, Auto]
-- [SVLR::Actions, ActionsDone, SVLR::InitialPose, Auto]
+- [SVLR::Actions, BatchDone, SVLR::InitialPose, Auto]
 
 # Initial state
-init: SVLR::InitialPose
+init: SVLR::WaitForStart

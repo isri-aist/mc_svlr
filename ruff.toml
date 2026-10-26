@@ -1,0 +1,4 @@
+extend-exclude = ["svlr_tools", "build"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "I", "B", "UP"]

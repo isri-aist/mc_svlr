@@ -71,6 +71,7 @@ The bridge listens on `127.0.0.1:8000`:
 | `POST /reset_end_action`, `POST /stop` | Reset the end-of-action flag, stop |
 | `GET /robot_pose` | Current pose `[x, y, z, qx, qy, qz, qw]` |
 | `GET /end_action`, `GET /status` | Action finished flag, bridge status |
+| `GET /gripper` | Robotiq state: `position`, `closed_position`, `object_status` (OBJ register: 0 moving, 1/2 stopped on an object, 3 nothing in between); 503 without a gripper |
 
 Command body:
 

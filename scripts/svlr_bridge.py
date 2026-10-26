@@ -249,6 +249,28 @@ class SVLRBridge(Node):
                 "pose": self.current_pose,
             }
 
+    def gripper_state(self) -> dict[str, Any] | None:
+        """Live Robotiq state, or None when the gripper is disabled or unreadable.
+
+        object_status is the OBJ register: 0 moving, 1/2 stopped on an object,
+        3 at the requested position with nothing in between. A fully closed
+        gripper that reports 3 has grasped nothing. Reads share the gripper
+        socket with gripper_worker; RobotiqGripper serialises each command.
+        """
+        if self.gripper is None:
+            return None
+        try:
+            # No public accessor for OBJ in the vendored gripper class.
+            object_status = self.gripper._get_var(RobotiqGripper.OBJ)
+            return {
+                "position": self.gripper.get_current_position(),
+                "closed_position": self.gripper.get_closed_position(),
+                "object_status": object_status,
+            }
+        except Exception as exc:
+            print(f"[bridge] gripper read failed: {type(exc).__name__}: {exc}")
+            return None
+
     def close(self) -> None:
         if self.gripper_thread is not None:
             self.gripper_queue.put(None)
@@ -293,6 +315,12 @@ def make_handler(bridge: SVLRBridge, server: ThreadingHTTPServer):
                 )
             elif self.path == "/status":
                 self.send_json(200, bridge.snapshot())
+            elif self.path == "/gripper":
+                state = bridge.gripper_state()
+                if state is None:
+                    self.send_json(503, {"ok": False, "error": "gripper unavailable"})
+                else:
+                    self.send_json(200, state)
             else:
                 self.send_json(404, {"ok": False, "error": "not found"})
 

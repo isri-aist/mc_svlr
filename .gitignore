@@ -73,3 +73,5 @@ Testing/
 # Repositories imported by vcstool (see svlr.repos) into the devcontainer
 svlr_tools/*
 !svlr_tools/.gitkeep
+
+CLAUDE.local.md

@@ -23,9 +23,9 @@ exec pixi run python main.py \
   --vlm_object_preset none \
   --enable-candidate-vlm-refinement \
   --candidate-refinement-prompt-file "${SVLR_DIR}/config/ur7e_candidate_region_prompt.txt" \
+  --enable-manual-control \
   \
   --enable-voice-command \
   --voice-translate false \
-  --voice-auto-run \
   --enable-llm-retry \
   "$@"

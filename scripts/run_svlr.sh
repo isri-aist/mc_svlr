@@ -26,6 +26,7 @@ exec pixi run python main.py \
   --enable-manual-control \
   \
   --enable-voice-command \
+  --voice-mic-button \
   --voice-translate false \
   --enable-llm-retry \
   "$@"

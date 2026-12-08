@@ -26,7 +26,7 @@ Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:ceatec-demo-
 2. Writes `~/.mc_svlr_env`,
 3. Builds and installs `mc_hand_eye_calib_controller`, `svlr_msgs` and this controller.
 
-The repository is expected at `$HOME/mc_svlr`. To rebuild this controller manually:
+The repository can be cloned anywhere: scripts find it from their own location. To rebuild this controller manually:
 
 ```bash
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo

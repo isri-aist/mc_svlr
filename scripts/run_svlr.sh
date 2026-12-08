@@ -4,7 +4,8 @@ set -euo pipefail
 export MPLCONFIGDIR="/tmp/matplotlib-${USER}"
 mkdir -p "${MPLCONFIGDIR}"
 
-SVLR_DIR="${HOME}/mc_svlr/svlr_tools/svlr_private"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr_private"
 cd "${SVLR_DIR}"
 
 exec pixi run python main.py \

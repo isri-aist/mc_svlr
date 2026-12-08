@@ -8,8 +8,9 @@
 # The config defaults to etc/mc_rtc_calib.yaml (HandEye calibration).
 set -eo pipefail
 
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-sim}"
-CONFIG="${2:-${HOME}/mc_svlr/etc/mc_rtc_calib.yaml}"
+CONFIG="${2:-${PROJECT_DIR}/etc/mc_rtc_calib.yaml}"
 
 source "${HOME}/.mc_svlr_env"
 

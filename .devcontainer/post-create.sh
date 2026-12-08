@@ -5,7 +5,7 @@ set -euo pipefail
 
 export PATH="/opt/pixi/bin:${PATH}"
 
-PROJECT_DIR="${HOME}/mc_svlr"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SVLR_DIR="${PROJECT_DIR}/svlr_tools"
 INSTALL_DIR="${HOME}/workspace/install"
 EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"

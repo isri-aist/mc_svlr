@@ -51,11 +51,11 @@ states:
         weight: 100
         target:
           shoulder_pan_joint: [ 0.0 ]
-          shoulder_lift_joint: [ -1.654 ]
-          elbow_joint: [ -1.056 ]
-          wrist_1_joint: [ -2.001 ]
+          shoulder_lift_joint: [ -1.6285667]
+          elbow_joint: [ -1.2702506 ]
+          wrist_1_joint: [ -1.81200083 ]
           wrist_2_joint: [ 1.571 ]
-          wrist_3_joint: [ -3.141 ]
+          wrist_3_joint: [ -3.11611085 ]
         completion:
           eval: 0.05
 

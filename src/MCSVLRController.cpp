@@ -10,6 +10,14 @@
 MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const mc_rtc::Configuration & config)
 : mc_control::fsm::Controller(rm, dt, config)
 {
+  config("end_effector_frame", end_effector_frame_);
+  if(!robot().hasFrame(end_effector_frame_))
+  {
+    mc_rtc::log::error_and_throw("[MCSVLRController] end_effector_frame \"{}\" does not exist on robot {}",
+                                 end_effector_frame_, robot().name());
+  }
+  mc_rtc::log::info("[MCSVLRController] End-effector frame: {}", end_effector_frame_);
+
   ros_node_ = mc_rtc::ROSBridge::get_node_handle();
 
   if(!ros_node_)
@@ -44,13 +52,13 @@ bool MCSVLRController::run()
 {
   const bool result = mc_control::fsm::Controller::run();
 
-  if(robot().hasFrame("wrist_3_link") && pose_mutex_.try_lock())
+  if(pose_mutex_.try_lock())
   {
-    const sva::PTransformd & X_0_wrist = robot().frame("wrist_3_link").position();
+    const sva::PTransformd & X_0_ef = robot().frame(end_effector_frame_).position();
 
-    const Eigen::Vector3d & translation = X_0_wrist.translation();
+    const Eigen::Vector3d & translation = X_0_ef.translation();
 
-    Eigen::Quaterniond orientation(X_0_wrist.rotation());
+    Eigen::Quaterniond orientation(X_0_ef.rotation());
 
     orientation.normalize();
 

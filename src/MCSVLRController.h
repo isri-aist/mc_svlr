@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <mutex>
+#include <string>
 #include <thread>
 
 struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Controller
@@ -23,6 +24,9 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
 
   float stiffness_ = 75.0;
   float damping_ = 100.0;
+
+  /** Frame commanded by SVLRAction and reported on /current_pose (`end_effector_frame` in the controller YAML). */
+  std::string end_effector_frame_ = "wrist_3_link";
 
 private:
   void posePublisherLoop();

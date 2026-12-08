@@ -17,6 +17,7 @@ void SVLRAction::configure(const mc_rtc::Configuration & config)
 {
   config("actions_topic", actions_topic_);
   config("gripper_topic", gripper_topic_);
+  config("frame", frame_);
 
   mc_rtc::log::info("Configuring actions_topic {}", actions_topic_);
 
@@ -56,14 +57,23 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
         }
       });
 
-  // TODO: which frame should be control ? `wrist_3_link` or `robotiq_gripper`
-  if(!ctl.robot().hasFrame("wrist_3_link"))
+  // Defaults to the controller's end_effector_frame (the flange); see etc/MCSVLRController.in.yaml for why.
+  if(frame_.empty())
   {
-    ctl.robot().makeFrame("robotiq_gripper", ctl.robot().frame("wrist_3_link"),
-                          sva::PTransformd(Eigen::Matrix3d::Identity(), {0.0, 0.0, 0.230}));
+    frame_ = ctl.end_effector_frame_;
+  }
+  else if(frame_ != ctl.end_effector_frame_)
+  {
+    mc_rtc::log::warning("[{}] frame \"{}\" differs from the controller end_effector_frame \"{}\" used for "
+                         "/current_pose",
+                         name(), frame_, ctl.end_effector_frame_);
+  }
+  if(!ctl.robot().hasFrame(frame_))
+  {
+    mc_rtc::log::error_and_throw("[{}] frame \"{}\" does not exist on robot {}", name(), frame_, ctl.robot().name());
   }
 
-  end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(ctl.robot().frame("wrist_3_link"), 1, 1000);
+  end_effector_task_ = std::make_shared<mc_tasks::EndEffectorTask>(ctl.robot().frame(frame_), 1, 1000);
   end_effector_task_->positionTask->setGains(ctl.stiffness_, ctl.damping_);
   end_effector_task_->orientationTask->setGains(ctl.stiffness_, ctl.damping_);
   ctl.solver().addTask(end_effector_task_);
@@ -98,7 +108,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
         gripper_moved_ = false;
       }
 
-      if((ctl.robot().frame("wrist_3_link").position().translation() - gripper_pose_w.translation()).norm() < 4e-3)
+      if((ctl.robot().frame(frame_).position().translation() - gripper_pose_w.translation()).norm() < 4e-3)
       {
         const auto currentIndex = action_counter_;
         const auto gripperCommand = actions_.actions.at(currentIndex).gripper_cmd;

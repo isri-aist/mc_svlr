@@ -1,0 +1,67 @@
+name: CI
+
+# Runs the pre-commit hooks (with prek) and checks that the controller builds.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prek:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: j178/prek-action@v1
+
+  build:
+    runs-on: ubuntu-latest
+    # Same image as .devcontainer/devcontainer.json (ROS 2 Jazzy, mc_rtc, UR5e
+    # robot module and mc_rtde).
+    container:
+      image: ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer
+      # The image's default user is vscode, which cannot write the runner's
+      # workspace and _temp directories.
+      options: --user root
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.DOCKER_TOKEN }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEPS_PREFIX: /opt/mc_svlr-deps
+    steps:
+      - uses: actions/checkout@v4
+
+      # The controller only needs svlr_msgs from svlr.repos. The URL in
+      # svlr.repos is SSH, so clone it over HTTPS with a token instead.
+      - name: Build svlr_msgs
+        env:
+          GH_TOKEN: ${{ secrets.DOCKER_TOKEN }}
+        run: |
+          set -eo pipefail
+          source /opt/ros/jazzy/setup.bash
+          git clone --depth 1 --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/bastien-muraccioli/svlr_msgs.git" \
+            /tmp/svlr_msgs
+          cmake -S /tmp/svlr_msgs -B /tmp/svlr_msgs/build \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_INSTALL_PREFIX="${DEPS_PREFIX}"
+          cmake --build /tmp/svlr_msgs/build --parallel "$(nproc)"
+          cmake --install /tmp/svlr_msgs/build
+
+      - name: Build mc_svlr
+        run: |
+          set -eo pipefail
+          source /opt/ros/jazzy/setup.bash
+          export CMAKE_PREFIX_PATH="${DEPS_PREFIX}:${CMAKE_PREFIX_PATH:-}"
+          export AMENT_PREFIX_PATH="${DEPS_PREFIX}:${AMENT_PREFIX_PATH:-}"
+          export LD_LIBRARY_PATH="${DEPS_PREFIX}/lib:${LD_LIBRARY_PATH:-}"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build --parallel "$(nproc)"

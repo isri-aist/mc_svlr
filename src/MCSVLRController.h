@@ -21,7 +21,7 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
 
   void reset(const mc_control::ControllerResetData & reset_data) override;
 
-  float stiffness_ = 50.0;
+  float stiffness_ = 75.0;
   float damping_ = 100.0;
 
 private:

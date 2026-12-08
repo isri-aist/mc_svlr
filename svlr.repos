@@ -2,7 +2,7 @@ repositories:
   svlr_private:
     type: git
     url: git@github.com:khangtpham25/svlr_private.git
-    version: feat/ur7e
+    version: feat/skills
   svlr_msgs:
     type: git
     url: git@github.com:bastien-muraccioli/svlr_msgs.git

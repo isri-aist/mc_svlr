@@ -19,15 +19,8 @@ from rclpy.node import Node
 from std_msgs.msg import Bool, Int16
 from svlr_msgs.msg import Action, Actions
 
-
 PROJECT_DIR = Path(__file__).resolve().parents[1]
-GRIPPER_DIR = (
-    PROJECT_DIR
-    / "svlr_tools"
-    / "svlr_private"
-    / "webserver"
-    / "pixi_ur_rtde"
-)
+GRIPPER_DIR = PROJECT_DIR / "svlr_tools" / "svlr_private" / "webserver" / "pixi_ur_rtde"
 sys.path.insert(0, str(GRIPPER_DIR))
 
 from gripper_class import RobotiqGripper  # noqa: E402
@@ -95,7 +88,11 @@ class SVLRBridge(Node):
         else:
             print("[bridge] Robotiq support disabled")
 
-        self.batch_done_pub = self.create_publisher(Bool, "/svlr/batch_done", 10,)
+        self.batch_done_pub = self.create_publisher(
+            Bool,
+            "/svlr/batch_done",
+            10,
+        )
         self.batch_idle_timeout = 1.0
         self.batch_timer = None
 
@@ -106,7 +103,6 @@ class SVLRBridge(Node):
 
         if timer is not None:
             timer.cancel()
-
 
     def arm_batch_timer(self):
         self.cancel_batch_timer()
@@ -121,7 +117,6 @@ class SVLRBridge(Node):
             self.batch_timer = timer
 
         timer.start()
-
 
     def publish_batch_done(self):
         msg = Bool()
@@ -186,10 +181,7 @@ class SVLRBridge(Node):
                     f"final={final_position} status={status}"
                 )
             except Exception as exc:
-                print(
-                    "[bridge] gripper command failed: "
-                    f"{type(exc).__name__}: {exc}"
-                )
+                print(f"[bridge] gripper command failed: {type(exc).__name__}: {exc}")
 
     def publish_action(self, payload: dict[str, Any]) -> None:
         print(f"[bridge] action payload={payload!r}")
@@ -200,15 +192,11 @@ class SVLRBridge(Node):
 
         with self.lock:
             current_pose = (
-                list(self.current_pose)
-                if self.current_pose is not None
-                else None
+                list(self.current_pose) if self.current_pose is not None else None
             )
 
         if current_pose is None:
-            raise ValueError(
-                "Cannot execute action before /current_pose is received"
-            )
+            raise ValueError("Cannot execute action before /current_pose is received")
 
         if pose is None:
             # Gripper-only action: preserve the complete current pose.
@@ -219,10 +207,7 @@ class SVLRBridge(Node):
 
         else:
             if not isinstance(pose, list) or len(pose) != 7:
-                raise ValueError(
-                    "pos_end_effector must be "
-                    "[x, y, z, qw, qx, qy, qz]"
-                )
+                raise ValueError("pos_end_effector must be [x, y, z, qw, qx, qy, qz]")
 
             # Position comes from SVLR.
             action.pose.position.x = float(pose[0])
@@ -264,6 +249,28 @@ class SVLRBridge(Node):
                 "pose": self.current_pose,
             }
 
+    def gripper_state(self) -> dict[str, Any] | None:
+        """Live Robotiq state, or None when the gripper is disabled or unreadable.
+
+        object_status is the OBJ register: 0 moving, 1/2 stopped on an object,
+        3 at the requested position with nothing in between. A fully closed
+        gripper that reports 3 has grasped nothing. Reads share the gripper
+        socket with gripper_worker; RobotiqGripper serialises each command.
+        """
+        if self.gripper is None:
+            return None
+        try:
+            # No public accessor for OBJ in the vendored gripper class.
+            object_status = self.gripper._get_var(RobotiqGripper.OBJ)
+            return {
+                "position": self.gripper.get_current_position(),
+                "closed_position": self.gripper.get_closed_position(),
+                "object_status": object_status,
+            }
+        except Exception as exc:
+            print(f"[bridge] gripper read failed: {type(exc).__name__}: {exc}")
+            return None
+
     def close(self) -> None:
         if self.gripper_thread is not None:
             self.gripper_queue.put(None)
@@ -274,8 +281,7 @@ class SVLRBridge(Node):
                 self.gripper.disconnect()
             except Exception as exc:
                 print(
-                    "[bridge] gripper disconnect failed: "
-                    f"{type(exc).__name__}: {exc}"
+                    f"[bridge] gripper disconnect failed: {type(exc).__name__}: {exc}"
                 )
 
 
@@ -309,6 +315,12 @@ def make_handler(bridge: SVLRBridge, server: ThreadingHTTPServer):
                 )
             elif self.path == "/status":
                 self.send_json(200, bridge.snapshot())
+            elif self.path == "/gripper":
+                state = bridge.gripper_state()
+                if state is None:
+                    self.send_json(503, {"ok": False, "error": "gripper unavailable"})
+                else:
+                    self.send_json(200, state)
             else:
                 self.send_json(404, {"ok": False, "error": "not found"})
 

@@ -26,9 +26,14 @@ Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:ceatec-demo-
 2. Writes `~/.mc_svlr_env`,
 3. Builds and installs `svlr_msgs` (this repository's message package) and this controller.
 
-The repository can be cloned anywhere: scripts find it from their own location. To rebuild this controller manually:
+The repository can be cloned anywhere: scripts find it from their own location. To rebuild manually, install `svlr_msgs` first (the controller finds it with `find_package`; only needed again if a `.msg` file changes), then the controller:
 
 ```bash
+source ~/.mc_svlr_env
+cmake -S svlr_msgs -B svlr_msgs/build -DCMAKE_INSTALL_PREFIX="$HOME/workspace/install"
+cmake --build svlr_msgs/build
+cmake --install svlr_msgs/build
+
 cmake -S . -B build -DCMAKE_BUILD_TYPE=RelWithDebInfo
 cmake --build build
 sudo cmake --install build

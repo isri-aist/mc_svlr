@@ -10,7 +10,7 @@ Originally written by [Bastien Muraccioli](https://github.com/bastien-muraccioli
 The post-create script of the devcontainer builds and installs it before the controller. To build it manually:
 
 ```bash
-cmake -S svlr_msgs -B svlr_msgs/build -DCMAKE_INSTALL_PREFIX=~/workspace/install
+cmake -S svlr_msgs -B svlr_msgs/build -DCMAKE_INSTALL_PREFIX="$HOME/workspace/install"
 cmake --build svlr_msgs/build
 cmake --install svlr_msgs/build
 ```

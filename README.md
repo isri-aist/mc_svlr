@@ -14,6 +14,7 @@ SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A
 | `etc/MCSVLRController.in.yaml` | FSM definition and ROS topics |
 | `etc/mc_rtc_svlr.yaml` | mc_rtc configuration to run the SVLR controller |
 | `scripts/` | Launch scripts and `svlr_bridge.py` |
+| `svlr_msgs/` | ROS 2 messages sent by the bridge to the controller (`Action`, `Actions`) |
 | `svlr.repos` | Dependencies fetched into `svlr_tools/` (gitignored) with `vcs import` |
 | `.devcontainer/` | Development environment |
 
@@ -21,9 +22,9 @@ SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A
 
 Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer`). It needs GitHub SSH access, the GPU, and host networking. On creation, `.devcontainer/post-create.sh`:
 
-1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`, `svlr_msgs`),
+1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`),
 2. Writes `~/.mc_svlr_env`,
-3. Builds and installs `svlr_msgs` and this controller.
+3. Builds and installs `svlr_msgs` (this repository's message package) and this controller.
 
 The repository can be cloned anywhere: scripts find it from their own location. To rebuild this controller manually:
 

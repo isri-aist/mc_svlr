@@ -2,7 +2,6 @@
 
 #include <mc_control/fsm/State.h>
 #include <std_msgs/msg/int16.hpp>
-#include <svlr_msgs/msg/actions.hpp>
 #include <mc_rtc_ros/ros.h>
 #include <rclcpp/rclcpp.hpp>
 #include <thread>

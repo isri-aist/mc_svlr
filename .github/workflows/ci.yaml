@@ -39,22 +39,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The controller only needs svlr_msgs from svlr.repos. The URL in
-      # svlr.repos is SSH, so clone it over HTTPS with a token instead.
       - name: Build svlr_msgs
-        env:
-          GH_TOKEN: ${{ secrets.DOCKER_TOKEN }}
         run: |
           set -eo pipefail
           source /opt/ros/jazzy/setup.bash
-          git clone --depth 1 --branch main \
-            "https://x-access-token:${GH_TOKEN}@github.com/bastien-muraccioli/svlr_msgs.git" \
-            /tmp/svlr_msgs
-          cmake -S /tmp/svlr_msgs -B /tmp/svlr_msgs/build \
+          cmake -S svlr_msgs -B svlr_msgs/build \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_INSTALL_PREFIX="${DEPS_PREFIX}"
-          cmake --build /tmp/svlr_msgs/build --parallel "$(nproc)"
-          cmake --install /tmp/svlr_msgs/build
+          cmake --build svlr_msgs/build --parallel "$(nproc)"
+          cmake --install svlr_msgs/build
 
       - name: Build mc_svlr
         run: |

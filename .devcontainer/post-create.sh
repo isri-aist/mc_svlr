@@ -125,7 +125,7 @@ build() {
   "$@" cmake --install "${src}/build"
 }
 
-build "${SVLR_DIR}/svlr_msgs"
+build "${PROJECT_DIR}/svlr_msgs"
 
 # MCControlRtde ignores LD_LIBRARY_PATH (it has file capabilities), so register
 # the workspace libraries (svlr_msgs, needed by MCSVLRController) with ldconfig.

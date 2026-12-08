@@ -75,7 +75,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       libgflags-dev \
       libgoogle-glog-dev \
       libsuitesparse-dev \
-      # mc_hand_eye_calib_controller
+      # Camera
       libopencv-dev \
       ros-${ROS_DISTRO}-cv-bridge \
       ros-${ROS_DISTRO}-realsense2-camera \

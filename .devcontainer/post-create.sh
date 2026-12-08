@@ -125,10 +125,6 @@ build() {
   "$@" cmake --install "${src}/build"
 }
 
-# mc_rtc controllers install next to mc_rtc itself (MC_RTC_LIBDIR and
-# MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
-# ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
-build "${SVLR_DIR}/mc_hand_eye_calib_controller" sudo
 build "${SVLR_DIR}/svlr_msgs"
 
 # MCControlRtde ignores LD_LIBRARY_PATH (it has file capabilities), so register
@@ -136,6 +132,9 @@ build "${SVLR_DIR}/svlr_msgs"
 echo "${INSTALL_DIR}/lib" | sudo tee /etc/ld.so.conf.d/mc_svlr-workspace.conf > /dev/null
 sudo ldconfig
 
+# mc_rtc controllers install next to mc_rtc itself (MC_RTC_LIBDIR and
+# MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
+# ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
 build "${PROJECT_DIR}" sudo
 
 echo "==> Done."

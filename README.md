@@ -2,7 +2,7 @@
 
 Bridge between [SVLR](https://github.com/bastien-muraccioli/svlr) and [mc_rtc](https://jrl-umi3218.github.io/mc_rtc/) to control a UR5e arm (**ROS 2 Jazzy**).
 
-SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A small bridge node forwards them to an mc_rtc FSM controller (`MCSVLRController`, this repository), which moves the end effector and the Robotiq gripper. [mc_hand_eye_calib_controller](https://github.com/isri-aist/mc_hand_eye_calib_controller) is used for camera calibration.
+SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A small bridge node forwards them to an mc_rtc FSM controller (`MCSVLRController`, this repository), which moves the end effector and the Robotiq gripper.
 
 > Note: The UR5e and UR7e are the same hardware: mc_rtc uses `MainRobot: UR5e` while SVLR is run with `--robot_name UR7e`.
 
@@ -13,7 +13,6 @@ SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A
 | `src/` | `MCSVLRController` and its FSM states (`WaitForStart`, `MoveGripper`, `SVLRAction`) |
 | `etc/MCSVLRController.in.yaml` | FSM definition and ROS topics |
 | `etc/mc_rtc_svlr.yaml` | mc_rtc configuration to run the SVLR controller |
-| `etc/mc_rtc_calib.yaml` | mc_rtc configuration for hand-eye calibration |
 | `scripts/` | Launch scripts and `svlr_bridge.py` |
 | `svlr.repos` | Dependencies fetched into `svlr_tools/` (gitignored) with `vcs import` |
 | `.devcontainer/` | Development environment |
@@ -22,9 +21,9 @@ SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A
 
 Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer`). It needs GitHub SSH access, the GPU, and host networking. On creation, `.devcontainer/post-create.sh`:
 
-1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`, `svlr_msgs`, `mc_hand_eye_calib_controller`),
+1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`, `svlr_msgs`),
 2. Writes `~/.mc_svlr_env`,
-3. Builds and installs `mc_hand_eye_calib_controller`, `svlr_msgs` and this controller.
+3. Builds and installs `svlr_msgs` and this controller.
 
 The repository can be cloned anywhere: scripts find it from their own location. To rebuild this controller manually:
 
@@ -57,7 +56,7 @@ scripts/run_svlr.sh                               # SVLR (pixi), extra args are 
 scripts/camera.sh                                 # RealSense ROS 2 node
 ```
 
-`scripts/controller.sh` defaults to `etc/mc_rtc_calib.yaml` (hand-eye calibration) when no config is given.
+`scripts/controller.sh` defaults to `etc/mc_rtc_svlr.yaml` when no config is given.
 
 The robot IP need to be set in `etc/*.yaml` and `scripts/bridge.sh`.
 

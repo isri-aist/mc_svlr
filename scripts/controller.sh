@@ -5,12 +5,12 @@
 #   sim   run with mc_rtc_ticker (no robot, default)
 #   real  run on the UR robot through MCControlRtde; the config needs an
 #         RTDE section with the robot IP (see readme.md)
-# The config defaults to etc/mc_rtc_calib.yaml (HandEye calibration).
+# The config defaults to etc/mc_rtc_svlr.yaml.
 set -eo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MODE="${1:-sim}"
-CONFIG="${2:-${PROJECT_DIR}/etc/mc_rtc_calib.yaml}"
+CONFIG="${2:-${PROJECT_DIR}/etc/mc_rtc_svlr.yaml}"
 
 source "${HOME}/.mc_svlr_env"
 

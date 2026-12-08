@@ -24,14 +24,6 @@ elseif("$ENV{ROS_VERSION}" EQUAL 2)
   find_package(std_msgs REQUIRED)
   find_package(svlr_msgs REQUIRED)
 
-  # find_package(ament_cmake REQUIRED COMPONENTS rclcpp # std_msgs geometry_msgs
-  # # svlr_msgs )
-
-  # find_package(svlr_msgs REQUIRED) find_package(std_msgs REQUIRED) if(NOT
-  # svlr_msgs_FOUND) message(FATAL_ERROR "svlr_msgs not found") else()
-  # message(STATUS "svlr_msgs found") message(STATUS "svlr_msgs_INCLUDE_DIRS:
-  # ${svlr_msgs_INCLUDE_DIRS}") endif()
-
   include_directories(include)
 else()
   message(FATAL_ERROR "Unknown ROS version: $ENV{ROS_VERSION}")

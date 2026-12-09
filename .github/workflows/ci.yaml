@@ -21,7 +21,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    # Same image as .devcontainer/devcontainer.json (ROS 2 Jazzy, mc_rtc, UR5e
+    # Same image as .devcontainer/devcontainer.json (ROS 2 Jazzy, mc_rtc, UR7e
     # robot module and mc_rtde).
     container:
       image: ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer

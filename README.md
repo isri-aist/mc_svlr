@@ -1,10 +1,8 @@
 # mc_svlr
 
-Bridge between [SVLR](https://github.com/bastien-muraccioli/svlr) and [mc_rtc](https://jrl-umi3218.github.io/mc_rtc/) to control a UR5e arm (**ROS 2 Jazzy**).
+Bridge between [SVLR](https://github.com/bastien-muraccioli/svlr) and [mc_rtc](https://jrl-umi3218.github.io/mc_rtc/) to control a UR7e arm (**ROS 2 Jazzy**).
 
 SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A small bridge node forwards them to an mc_rtc FSM controller (`MCSVLRController`, this repository), which moves the end effector and the Robotiq gripper.
-
-> Note: The UR5e and UR7e are the same hardware: mc_rtc uses `MainRobot: UR5e` while SVLR is run with `--robot_name UR7e`.
 
 ## Repository layout
 

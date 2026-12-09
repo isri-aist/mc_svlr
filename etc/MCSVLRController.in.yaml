@@ -38,7 +38,7 @@ collisions:
 end_effector_frame: wrist_3_link
 
 # Some options for a specific robot
-ur5e:
+ur7e:
   posture:
     stiffness: 1
     damping: 30

@@ -1,5 +1,5 @@
 # mc_rtc configuration to run the SVLR controller (MCSVLRController, this
-# repository) on the UR5e.
+# repository) on the UR7e.
 #
 # Usage (inside the devcontainer):
 #   scripts/controller.sh sim  etc/mc_rtc_svlr.yaml   # mc_rtc_ticker, no robot
@@ -8,7 +8,7 @@
 # The FSM (states, transitions, ROS topics) is configured in
 # etc/MCSVLRController.in.yaml.
 
-MainRobot: UR5e
+MainRobot: UR7e
 
 Enabled: MCSVLRController
 
@@ -21,6 +21,6 @@ LogPolicy: threaded
 RTDE:
   ControlMode: Position # Position/Velocity/Torque
 
-  ur5e: # Name of the robot in the controller
+  ur7e: # Name of the robot in the controller
     ip: 192.168.1.6
     driver: "ur_rtde"

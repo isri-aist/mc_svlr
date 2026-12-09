@@ -5,7 +5,7 @@ ARG REVISION=unknown
 LABEL org.opencontainers.image.source="https://github.com/isri-aist/mc_svlr" \
       org.opencontainers.image.url="https://github.com/isri-aist/mc_svlr" \
       org.opencontainers.image.title="mc_svlr devcontainer" \
-      org.opencontainers.image.description="ROS 2 Jazzy devcontainer with mc_rtc (apt), UR5e robot module and mc_rtde for mc_svlr" \
+      org.opencontainers.image.description="ROS 2 Jazzy devcontainer with mc_rtc (apt), UR7e robot module and mc_rtde for mc_svlr" \
       org.opencontainers.image.vendor="Intelligent Systems Research Institute, AIST" \
       org.opencontainers.image.licenses="BSD-2-Clause" \
       org.opencontainers.image.base.name="docker.io/library/ros:jazzy-ros-base" \
@@ -84,7 +84,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-${ROS_DISTRO}-ur-description \
     && rm -rf /var/lib/apt/lists/*
 
-# ── UR5e robot module and mc_rtde interface ───────────
+# ── UR7e robot module (mc_ur5e) and mc_rtde interface ──
 RUN source /opt/ros/${ROS_DISTRO}/setup.bash \
     && build() { \
          git clone --depth 1 --recursive "$1" "/tmp/$2" \

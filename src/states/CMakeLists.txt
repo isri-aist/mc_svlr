@@ -1,10 +1,8 @@
 add_fsm_state_simple(WaitForStart)
 
 add_fsm_state_simple(MoveGripper)
-target_link_libraries(MoveGripper PUBLIC mc_rtc::mc_rtc_ros ${ament_LIBRARIES}
-                                         ${svlr_msgs_LIBRARIES})
-
-target_include_directories(MoveGripper PUBLIC ${svlr_msgs_INCLUDE_DIRS})
+target_link_libraries(MoveGripper PUBLIC mc_rtc::mc_rtc_ros ${ament_LIBRARIES})
+ament_target_dependencies(MoveGripper PUBLIC std_msgs)
 
 add_fsm_state_simple(SVLRAction)
 target_link_libraries(

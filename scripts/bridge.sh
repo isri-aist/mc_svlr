@@ -17,7 +17,7 @@ exec /usr/bin/python3 \
   "${PROJECT_DIR}/scripts/svlr_bridge.py" \
   --host 127.0.0.1 \
   --port 8000 \
-  --robot-ip 192.168.1.6 \
+  --robot-ip "${ROBOT_IP:?set ROBOT_IP to the robot IP address}" \
   --gripper-port 63352 \
   --gripper-speed 255 \
   --gripper-force 64

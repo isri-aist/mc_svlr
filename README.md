@@ -1,30 +1,59 @@
 # mc_svlr
 
-Bridge between [SVLR](https://github.com/bastien-muraccioli/svlr) and [mc_rtc](https://jrl-umi3218.github.io/mc_rtc/) to control a UR7e arm (**ROS 2 Jazzy**).
+An [mc_rtc](https://jrl-umi3218.github.io/mc_rtc/) controller and an HTTP↔ROS 2 bridge that execute the actions planned by [SVLR](https://github.com/isri-aist/svlr) on a robot arm (**ROS 2 Jazzy**).
 
-SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A small bridge node forwards them to an mc_rtc FSM controller (`MCSVLRController`, this repository), which moves the end effector and the Robotiq gripper.
+SVLR uses a VLM and an LLM to turn a natural-language task into end-effector and gripper commands. mc_svlr is the robot side: the bridge receives those commands over HTTP and forwards them to an mc_rtc FSM controller (`MCSVLRController`), which moves the end effector and the gripper.
 
-## Repository layout
+The **example robot profile** is a UR7e arm with a Robotiq gripper and a RealSense camera. It is the setup tested on hardware, not the only robot you can use: see [Adding a robot](docs/adding-a-robot.md).
 
-| Path | Content |
-| --- | --- |
-| `src/` | `MCSVLRController` and its FSM states (`WaitForStart`, `MoveGripper`, `SVLRAction`) |
-| `etc/MCSVLRController.in.yaml` | FSM definition and ROS topics |
-| `etc/mc_rtc_svlr.yaml` | mc_rtc configuration to run the SVLR controller |
-| `scripts/` | Launch scripts and `svlr_bridge.py` |
-| `svlr_msgs/` | ROS 2 messages sent by the bridge to the controller (`Action`, `Actions`) |
-| `svlr.repos` | Dependencies fetched into `svlr_tools/` (gitignored) with `vcs import` |
-| `.devcontainer/` | Development environment |
+## Documentation
 
-## Setup
+- [Architecture](docs/architecture.md): data flow from SVLR to the controller and back, ROS 2 topics, HTTP interface, batch lifecycle.
+- [Adding a robot](docs/adding-a-robot.md): the mc_svlr side of a robot profile. SVLR's side is in [its own guide](https://github.com/isri-aist/svlr/blob/main/docs/adding-a-robot.md).
 
-Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer`). It needs GitHub SSH access, the GPU, and host networking. On creation, `.devcontainer/post-create.sh`:
+## Quickstart
 
-1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`),
-2. Writes `~/.mc_svlr_env`,
-3. Builds and installs `svlr_msgs` (this repository's message package) and this controller.
+The devcontainer is the supported setup. It ships ROS 2 Jazzy, mc_rtc, the UR7e robot module and the mc_rtde interface (image `ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer`). It needs the GPU and host networking.
 
-The repository can be cloned anywhere: scripts find it from their own location. To rebuild manually, install `svlr_msgs` first (the controller finds it with `find_package`; only needed again if a `.msg` file changes), then the controller:
+1. Clone the repository anywhere and open it in the devcontainer (VS Code "Reopen in Container", or DevPod).
+2. On creation, `.devcontainer/post-create.sh`:
+   1. imports `svlr.repos` into `svlr_tools/` (SVLR),
+   2. writes `~/.mc_svlr_env`,
+   3. builds and installs `svlr_msgs` (this repository's message package) and the controller.
+3. Run the controller in simulation (mc_rtc_ticker, no robot):
+
+   ```bash
+   scripts/controller.sh sim etc/mc_rtc_svlr.yaml
+   ```
+
+   The controller logs its end-effector frame and waits in `SVLR::WaitForStart`.
+
+## Running on the robot
+
+Set the robot IP first: replace `<ROBOT_IP>` in `etc/mc_rtc_svlr.yaml` and export `ROBOT_IP` (see [Adding a robot](docs/adding-a-robot.md#robot-ip)). Then run the full stack (controller on the real robot, RViz, bridge, Ollama, SVLR):
+
+```bash
+scripts/demo.sh
+```
+
+- Robot motion is blocked until you press **Enable initial motion** (GUI category *SVLR > Safety*) in RViz. `demo.sh` refuses to start if the FSM initial state is not `SVLR::WaitForStart`.
+- The SVLR UI is served on `http://0.0.0.0:7860`.
+- Logs are written to `/tmp/mc_svlr-demo/`.
+- If any process exits, the whole stack stops. Press Ctrl+C to stop it manually.
+
+The parts can also be started on their own:
+
+```bash
+scripts/controller.sh sim  etc/mc_rtc_svlr.yaml   # mc_rtc_ticker, no robot (default mode and config)
+scripts/controller.sh real etc/mc_rtc_svlr.yaml   # MCControlRtde, real robot
+scripts/bridge.sh                                 # HTTP/ROS 2 bridge
+scripts/run_svlr.sh                               # SVLR (pixi), extra args are forwarded
+scripts/camera.sh                                 # RealSense ROS 2 node
+```
+
+## Development
+
+To rebuild manually, install `svlr_msgs` first (the controller finds it with `find_package`; only needed again if a `.msg` file changes), then the controller:
 
 ```bash
 source ~/.mc_svlr_env
@@ -37,66 +66,11 @@ cmake --build build
 sudo cmake --install build
 ```
 
-## Running
+`sudo` is needed because mc_rtc controllers install next to mc_rtc itself.
 
-Full demo (controller on the real robot, RViz, bridge, Ollama, SVLR):
-
-```bash
-scripts/demo.sh
-```
-
-- Logs are written to `/tmp/mc_svlr-demo/`.
-- The SVLR UI is served on `http://0.0.0.0:7860`.
-- Robot motion is blocked until **Start** (the `WaitForStart` state) is pressed in the RViz GUI. `demo.sh` refuses to launch if the FSM initial state is not `SVLR::WaitForStart`.
-- If any process exits, the whole stack is stopped. You can manually stop it by pressing Ctrl+C.
-
-Individual parts:
+Linting uses [prek](https://prek.j178.dev/) or [pre-commit](https://pre-commit.com/) (clang-format, cmake-format, ruff, and generic hooks):
 
 ```bash
-scripts/controller.sh sim  etc/mc_rtc_svlr.yaml   # mc_rtc_ticker, no robot
-scripts/controller.sh real etc/mc_rtc_svlr.yaml   # MCControlRtde, real robot
-scripts/bridge.sh                                 # HTTP/ROS 2 bridge
-scripts/run_svlr.sh                               # SVLR (pixi), extra args are forwarded
-scripts/camera.sh                                 # RealSense ROS 2 node
+prek install          # run the hooks on every commit
+prek run --all-files  # run them once on the whole repository
 ```
-
-`scripts/controller.sh` defaults to `etc/mc_rtc_svlr.yaml` when no config is given.
-
-The robot IP need to be set in `etc/*.yaml` and `scripts/bridge.sh`.
-
-## Interface
-
-The bridge listens on `127.0.0.1:8000`:
-
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /send_action` | Send a command |
-| `POST /reset_end_action`, `POST /stop` | Reset the end-of-action flag, stop |
-| `GET /robot_pose` | Current pose `[x, y, z, qx, qy, qz, qw]` |
-| `GET /end_action`, `GET /status` | Action finished flag, bridge status |
-| `GET /gripper` | Robotiq state: `position`, `closed_position`, `object_status` (OBJ register: 0 moving, 1/2 stopped on an object, 3 nothing in between); 503 without a gripper |
-
-Command body:
-
-```json
-{"pos_end_effector": [x, y, z, ...], "gripper": 0.08}
-```
-
-- `pos_end_effector` is optional (omit it for a gripper-only action). Only the position is used; the current orientation is kept.
-- `gripper` is the opening in metres (`0.08` open, `0` closed). If absent, the gripper is not commanded.
-
-ROS 2 topics: `/actions_topic` (`svlr_msgs/Actions`, bridge to controller), `/current_pose` and `/end_of_actions` (controller to bridge), `/svlr/batch_done` (bridge to controller, ends a batch and returns to the initial pose), `/ur_controller/gripperCmd` (gripper command).
-
-## Development
-
-Linting is done with [prek](https://prek.j178.dev/) or [pre-commit](https://pre-commit.com/) (clang-format, cmake-format, ruff for Python, and generic hooks):
-
-```bash
-# Running automatically when git commit
-prek install
-
-# Run prek checks on all files
-prek run --all-files
-```
-
-Replace `prek` with `pre-commit` if necessary.

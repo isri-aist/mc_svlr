@@ -4,7 +4,7 @@
 # Usage: scripts/controller.sh [sim|real] [mc_rtc config]
 #   sim   run with mc_rtc_ticker (no robot, default)
 #   real  run on the UR robot through MCControlRtde; the config needs an
-#         RTDE section with the robot IP (see readme.md)
+#         RTDE section with the robot IP (see docs/adding-a-robot.md)
 # The config defaults to etc/mc_rtc_svlr.yaml.
 set -eo pipefail
 

@@ -97,6 +97,17 @@ if [[ ! -f "${CONFIG}" ]]; then
   exit 1
 fi
 
+# The robot IP is not committed: the bridge reads ROBOT_IP and the mc_rtc
+# configuration must have it in place of the <ROBOT_IP> placeholder.
+if [[ -z "${ROBOT_IP:-}" ]]; then
+  echo "ERROR: set ROBOT_IP to the robot IP address (used by the bridge)." >&2
+  exit 1
+fi
+if grep -Fq '<ROBOT_IP>' "${CONFIG}"; then
+  echo "ERROR: replace <ROBOT_IP> with the robot IP address in ${CONFIG}." >&2
+  exit 1
+fi
+
 # Refuse to launch the real controller unless the GUI motion gate is configured.
 FSM_CONFIG="${PROJECT_DIR}/etc/MCSVLRController.in.yaml"
 if [[ ! -f "${FSM_CONFIG}" ]] \
@@ -173,7 +184,7 @@ echo
 echo "Demo stack is running."
 echo "  SVLR UI: http://0.0.0.0:7860"
 echo "  Logs:    ${LOG_DIR}"
-echo "  Safety:  robot motion is blocked until WaitForStart is pressed in RViz."
+echo "  Safety:  robot motion is blocked until 'Enable initial motion' (SVLR > Safety) is pressed in RViz."
 echo "Press Ctrl+C to stop all processes started by this script."
 
 # Stop the whole stack if any managed process exits.

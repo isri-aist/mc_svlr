@@ -28,9 +28,6 @@ jobs:
       # The image's default user is vscode, which cannot write the runner's
       # workspace and _temp directories.
       options: --user root
-      credentials:
-        username: ${{ github.actor }}
-        password: ${{ secrets.DOCKER_TOKEN }}
     defaults:
       run:
         shell: bash

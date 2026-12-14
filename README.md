@@ -18,7 +18,7 @@ SVLR uses a VLM and an LLM to turn a natural-language task into JSON commands. A
 
 ## Setup
 
-Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer`). It needs GitHub SSH access, the GPU, and host networking. On creation, `.devcontainer/post-create.sh`:
+Use the devcontainer (ROS 2 Jazzy, image `ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer`). It needs GitHub SSH access, the GPU, and host networking. On creation, `.devcontainer/post-create.sh`:
 
 1. Imports `svlr.repos` into `svlr_tools/` (`svlr_private`),
 2. Writes `~/.mc_svlr_env`,

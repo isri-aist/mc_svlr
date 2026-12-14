@@ -1,7 +1,7 @@
 {
   "name": "mc_svlr",
 
-  "image": "ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer",
+  "image": "ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer",
   // Built locally from the Dockerfile.
   // "build": { "dockerfile": "Dockerfile" },
 

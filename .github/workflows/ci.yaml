@@ -24,7 +24,7 @@ jobs:
     # Same image as .devcontainer/devcontainer.json (ROS 2 Jazzy, mc_rtc, UR7e
     # robot module and mc_rtde).
     container:
-      image: ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer
+      image: ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer
       # The image's default user is vscode, which cannot write the runner's
       # workspace and _temp directories.
       options: --user root

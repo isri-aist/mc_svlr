@@ -59,9 +59,15 @@ For another gripper, replace:
 
 ## Robot IP
 
-The robot IP is not committed. Set it in two places, to the same address:
+The robot IP is not committed. Set the `ROBOT_IP` environment variable, for example in your shell's rc file:
 
-- `etc/mc_rtc_svlr.yaml`: replace the `<ROBOT_IP>` placeholder in `RTDE` > `ur7e` > `ip` (the controller's connection),
-- the `ROBOT_IP` environment variable, which `scripts/bridge.sh` passes as `--robot-ip` (the gripper connection).
+```bash
+export ROBOT_IP=<robot IP address>
+```
 
-`scripts/demo.sh` refuses to start if `ROBOT_IP` is unset or the placeholder is still in the configuration.
+It is the only place the IP is set:
+
+- `scripts/controller.sh real` replaces every `<ROBOT_IP>` in the mc_rtc configuration (`RTDE` > `ur7e` > `ip` in `etc/mc_rtc_svlr.yaml`) with it, in a temporary copy that it passes to the interface. Use the same placeholder in your own configuration.
+- `scripts/bridge.sh` passes it as `--robot-ip` (the gripper connection).
+
+Both scripts, and `scripts/demo.sh`, refuse to start without it.

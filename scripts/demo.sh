@@ -97,14 +97,9 @@ if [[ ! -f "${CONFIG}" ]]; then
   exit 1
 fi
 
-# The robot IP is not committed: the bridge reads ROBOT_IP and the mc_rtc
-# configuration must have it in place of the <ROBOT_IP> placeholder.
+# The robot IP is not committed: the controller and the bridge read ROBOT_IP.
 if [[ -z "${ROBOT_IP:-}" ]]; then
-  echo "ERROR: set ROBOT_IP to the robot IP address (used by the bridge)." >&2
-  exit 1
-fi
-if grep -Fq '<ROBOT_IP>' "${CONFIG}"; then
-  echo "ERROR: replace <ROBOT_IP> with the robot IP address in ${CONFIG}." >&2
+  echo "ERROR: set ROBOT_IP to the robot IP address." >&2
   exit 1
 fi
 

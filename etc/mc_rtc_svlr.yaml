@@ -22,5 +22,5 @@ RTDE:
   ControlMode: Position # Position/Velocity/Torque
 
   ur7e: # Name of the robot in the controller
-    ip: <ROBOT_IP> # Replace with the robot IP address
+    ip: <ROBOT_IP> # Filled in from the ROBOT_IP env var by scripts/controller.sh real
     driver: "ur_rtde"

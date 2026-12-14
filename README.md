@@ -30,7 +30,7 @@ The devcontainer is the supported setup. It ships ROS 2 Jazzy, mc_rtc, the UR7e 
 
 ## Running on the robot
 
-Set the robot IP first: replace `<ROBOT_IP>` in `etc/mc_rtc_svlr.yaml` and export `ROBOT_IP` (see [Adding a robot](docs/adding-a-robot.md#robot-ip)). Then run the full stack (controller on the real robot, RViz, bridge, Ollama, SVLR):
+Set the robot IP first with `export ROBOT_IP=<robot IP address>` (see [Adding a robot](docs/adding-a-robot.md#robot-ip)). Then run the full stack (controller on the real robot, RViz, bridge, Ollama, SVLR):
 
 ```bash
 scripts/demo.sh

@@ -1,5 +1,5 @@
 repositories:
-  svlr_private:
+  svlr:
     type: git
-    url: git@github.com:khangtpham25/svlr_private.git
-    version: feat/skills
+    url: https://github.com/isri-aist/svlr.git
+    version: v0.1.0

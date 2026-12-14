@@ -5,7 +5,7 @@ export MPLCONFIGDIR="/tmp/matplotlib-${USER}"
 mkdir -p "${MPLCONFIGDIR}"
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr_private"
+SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr"
 cd "${SVLR_DIR}"
 
 exec pixi run python main.py \

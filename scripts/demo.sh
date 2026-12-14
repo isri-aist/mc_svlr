@@ -4,7 +4,7 @@
 set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr_private"
+SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr"
 CONFIG="${MC_RTC_CONFIG:-${PROJECT_DIR}/etc/mc_rtc_svlr.yaml}"
 LOG_DIR="${SVLR_DEMO_LOG_DIR:-/tmp/mc_svlr-demo}"
 

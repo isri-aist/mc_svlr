@@ -1,9 +1,10 @@
 name: Devcontainer image
 
-# Builds .devcontainer/Dockerfile and publishes it to
+# Builds .devcontainer/Dockerfile and publishes it to GHCR.
 on:
   push:
-    branches: [main, ceatec-demo]
+    branches: [main]
+    tags: ["v*"]
     paths:
       - ".devcontainer/**"
       - ".github/workflows/devcontainer-image.yaml"
@@ -43,10 +44,10 @@ jobs:
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          flavor: latest=false
           tags: |
             type=raw,value=jazzy-devcontainer,enable={{is_default_branch}}
-            type=ref,event=branch,suffix=-jazzy-devcontainer,enable=${{ github.ref == 'refs/heads/ceatec-demo' }}
-            type=semver,pattern={{version}},suffix=-jazzy-devcontainer
+            type=semver,pattern={{version}},prefix=jazzy-devcontainer-
             type=sha,prefix=jazzy-devcontainer-
 
       - name: Build and push

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs once after the devcontainer is created: imports the SVLR repositories,
+# Runs once after the devcontainer is created: imports the SVLR repository,
 # writes the shell environment and builds the SVLR dependencies.
 set -euo pipefail
 
@@ -55,13 +55,6 @@ cat "${PIXI_CONFIG_FILE}"
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #
-# Accept GitHub's host key and never prompt, so cloning over SSH (with the
-# forwarded agent) cannot hang.
-mkdir -p -m 0700 "${HOME}/.ssh"
-ssh-keyscan github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
-chmod 600 "${HOME}/.ssh/known_hosts"
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
-
 # Some repositories need a git identity; fall back to a placeholder if none was
 # forwarded from the host.
 if [ -z "$(git config --global user.email || true)" ]; then
@@ -69,10 +62,8 @@ if [ -z "$(git config --global user.email || true)" ]; then
   git config --global user.email "devcontainer@mc_svlr.local"
 fi
 
-# One connection at a time: GitHub resets parallel SSH connections.
-echo "==> Importing SVLR repositories"
-vcs import --workers 1 "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
-vcs pull --workers 1 "${SVLR_DIR}"
+echo "==> Importing SVLR"
+vcs import "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
 
 echo "==> Initializing repository submodules"
 

@@ -31,8 +31,14 @@ collisions:
 - type: collision
   useMinimal: true
 
+# Frame commanded by SVLRAction and published on /current_pose. Use the flange, not the
+# gripper TCP: SVLR adds the flange-to-TCP offset itself (command_to_tcp_local_m in its
+# robot JSON). A TCP frame here needs that offset zeroed. SVLRAction can override this
+# with its own `frame` key, but /current_pose always uses this one.
+end_effector_frame: wrist_3_link
+
 # Some options for a specific robot
-ur5e:
+ur7e:
   posture:
     stiffness: 1
     damping: 30

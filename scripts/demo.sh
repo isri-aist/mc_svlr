@@ -3,8 +3,8 @@
 # Motion remains blocked by the MCSVLRController WaitForStart GUI state.
 set -euo pipefail
 
-PROJECT_DIR="${HOME}/mc_svlr"
-SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr_private"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SVLR_DIR="${PROJECT_DIR}/svlr_tools/svlr"
 CONFIG="${MC_RTC_CONFIG:-${PROJECT_DIR}/etc/mc_rtc_svlr.yaml}"
 LOG_DIR="${SVLR_DEMO_LOG_DIR:-/tmp/mc_svlr-demo}"
 
@@ -97,6 +97,12 @@ if [[ ! -f "${CONFIG}" ]]; then
   exit 1
 fi
 
+# The robot IP is not committed: the controller and the bridge read ROBOT_IP.
+if [[ -z "${ROBOT_IP:-}" ]]; then
+  echo "ERROR: set ROBOT_IP to the robot IP address." >&2
+  exit 1
+fi
+
 # Refuse to launch the real controller unless the GUI motion gate is configured.
 FSM_CONFIG="${PROJECT_DIR}/etc/MCSVLRController.in.yaml"
 if [[ ! -f "${FSM_CONFIG}" ]] \
@@ -173,7 +179,7 @@ echo
 echo "Demo stack is running."
 echo "  SVLR UI: http://0.0.0.0:7860"
 echo "  Logs:    ${LOG_DIR}"
-echo "  Safety:  robot motion is blocked until WaitForStart is pressed in RViz."
+echo "  Safety:  robot motion is blocked until 'Enable initial motion' (SVLR > Safety) is pressed in RViz."
 echo "Press Ctrl+C to stop all processes started by this script."
 
 # Stop the whole stack if any managed process exits.

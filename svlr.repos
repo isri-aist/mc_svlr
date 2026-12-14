@@ -1,13 +1,5 @@
 repositories:
-  svlr_private:
+  svlr:
     type: git
-    url: git@github.com:khangtpham25/svlr_private.git
-    version: feat/skills
-  svlr_msgs:
-    type: git
-    url: git@github.com:bastien-muraccioli/svlr_msgs.git
-    version: main
-  mc_hand_eye_calib_controller:
-    type: git
-    url: git@github.com:isri-aist/mc_hand_eye_calib_controller.git
-    version: main
+    url: https://github.com/isri-aist/svlr.git
+    version: v0.1.1

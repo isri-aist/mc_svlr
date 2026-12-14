@@ -17,10 +17,11 @@ from geometry_msgs.msg import Pose
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from std_msgs.msg import Bool, Int16
+
 from svlr_msgs.msg import Action, Actions
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
-GRIPPER_DIR = PROJECT_DIR / "svlr_tools" / "svlr_private" / "webserver" / "pixi_ur_rtde"
+GRIPPER_DIR = PROJECT_DIR / "svlr_tools" / "svlr" / "webserver" / "pixi_ur_rtde"
 sys.path.insert(0, str(GRIPPER_DIR))
 
 from gripper_class import RobotiqGripper  # noqa: E402

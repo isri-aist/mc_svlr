@@ -26,6 +26,8 @@ struct SVLRAction : mc_control::fsm::State
 private:
   std::string actions_topic_;
   std::string gripper_topic_;
+  // Controlled frame; empty means the controller's end_effector_frame
+  std::string frame_;
 
   rclcpp::Subscription<svlr_msgs::msg::Actions>::SharedPtr actions_sub_;
   rclcpp::Publisher<std_msgs::msg::Int16>::SharedPtr gripper_cmd_pub;

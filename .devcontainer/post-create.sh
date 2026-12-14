@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Runs once after the devcontainer is created: imports the SVLR repositories,
+# Runs once after the devcontainer is created: imports the SVLR repository,
 # writes the shell environment and builds the SVLR dependencies.
 set -euo pipefail
 
 export PATH="/opt/pixi/bin:${PATH}"
 
-PROJECT_DIR="${HOME}/mc_svlr"
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SVLR_DIR="${PROJECT_DIR}/svlr_tools"
 INSTALL_DIR="${HOME}/workspace/install"
 EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
@@ -55,13 +55,6 @@ cat "${PIXI_CONFIG_FILE}"
 
 # ── Git ──────────────────────────────────────────────────────────────────────
 #
-# Accept GitHub's host key and never prompt, so cloning over SSH (with the
-# forwarded agent) cannot hang.
-mkdir -p -m 0700 "${HOME}/.ssh"
-ssh-keyscan github.com >> "${HOME}/.ssh/known_hosts" 2>/dev/null
-chmod 600 "${HOME}/.ssh/known_hosts"
-export GIT_SSH_COMMAND="ssh -o BatchMode=yes"
-
 # Some repositories need a git identity; fall back to a placeholder if none was
 # forwarded from the host.
 if [ -z "$(git config --global user.email || true)" ]; then
@@ -69,10 +62,8 @@ if [ -z "$(git config --global user.email || true)" ]; then
   git config --global user.email "devcontainer@mc_svlr.local"
 fi
 
-# One connection at a time: GitHub resets parallel SSH connections.
-echo "==> Importing SVLR repositories"
-vcs import --workers 1 "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
-vcs pull --workers 1 "${SVLR_DIR}"
+echo "==> Importing SVLR"
+vcs import "${SVLR_DIR}" < "${PROJECT_DIR}/svlr.repos"
 
 echo "==> Initializing repository submodules"
 
@@ -125,17 +116,16 @@ build() {
   "$@" cmake --install "${src}/build"
 }
 
-# mc_rtc controllers install next to mc_rtc itself (MC_RTC_LIBDIR and
-# MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
-# ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
-build "${SVLR_DIR}/mc_hand_eye_calib_controller" sudo
-build "${SVLR_DIR}/svlr_msgs"
+build "${PROJECT_DIR}/svlr_msgs"
 
 # MCControlRtde ignores LD_LIBRARY_PATH (it has file capabilities), so register
 # the workspace libraries (svlr_msgs, needed by MCSVLRController) with ldconfig.
 echo "${INSTALL_DIR}/lib" | sudo tee /etc/ld.so.conf.d/mc_svlr-workspace.conf > /dev/null
 sudo ldconfig
 
+# mc_rtc controllers install next to mc_rtc itself (MC_RTC_LIBDIR and
+# MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
+# ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
 build "${PROJECT_DIR}" sudo
 
 echo "==> Done."

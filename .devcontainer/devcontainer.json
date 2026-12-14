@@ -1,14 +1,13 @@
 {
   "name": "mc_svlr",
 
-  "image": "ghcr.io/isri-aist/mc_svlr:ceatec-demo-jazzy-devcontainer",
+  "image": "ghcr.io/isri-aist/mc_svlr:jazzy-devcontainer",
   // Built locally from the Dockerfile.
   // "build": { "dockerfile": "Dockerfile" },
 
   "mounts": [
     "type=bind,source=/tmp/.X11-unix,target=/tmp/.X11-unix,consistency=cached",
     // svlr
-    // TODO: "source=slvr_private,target=/home/vscode/svlr_private,type=volume",
     "source=${localWorkspaceFolder}/svlr_tools,target=/home/vscode/mc_svlr/svlr_tools,type=bind,consistency=cached",
     "source=svlr-pixi-env,target=/home/vscode/.pixi-envs,type=volume",
     "source=svlr-cache,target=/home/vscode/.cache,type=volume",

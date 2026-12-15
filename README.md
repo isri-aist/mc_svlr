@@ -30,7 +30,13 @@ The devcontainer is the supported setup. It ships ROS 2 Jazzy, mc_rtc, the UR7e 
 
 ## Running on the robot
 
-Set the robot IP first with `export ROBOT_IP=<robot IP address>` (see [Adding a robot](docs/adding-a-robot.md#robot-ip)). Then run the full stack (controller on the real robot, RViz, bridge, Ollama, SVLR):
+Once per SVLR checkout, run SVLR's setup inside the devcontainer. It installs Ollama into `svlr_tools/svlr/vendor/`, downloads the Grounded-SAM-2 checkpoints and pulls the Ollama models (tens of GB; models already in the `svlr-ollama` volume are skipped):
+
+```bash
+cd svlr_tools/svlr && pixi run setup-svlr
+```
+
+Then set the robot IP with `export ROBOT_IP=<robot IP address>` (see [Adding a robot](docs/adding-a-robot.md#robot-ip)) and run the full stack (controller on the real robot, RViz, bridge, Ollama, SVLR):
 
 ```bash
 scripts/demo.sh

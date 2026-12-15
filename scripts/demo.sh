@@ -30,7 +30,7 @@ cleanup()
   trap - EXIT INT TERM
 
   echo
-  echo "==> CLosing demo processes"
+  echo "==> Closing demo processes"
 
   for pid in "${PIDS[@]}"; do
     if kill -0 "${pid}" 2>/dev/null; then
@@ -119,6 +119,16 @@ command -v ros2 >/dev/null 2>&1 || {
 
 if [[ -z "${DISPLAY:-}" ]]; then
   echo "ERROR: DISPLAY is unset; RViz cannot start" >&2
+  exit 1
+fi
+
+# Ollama comes from SVLR's one-time setup (vendor/bin), unless a server is
+# already running or it is installed system-wide.
+if ! curl -fsS http://127.0.0.1:11434/api/tags >/dev/null 2>&1 \
+   && [[ ! -x "${SVLR_DIR}/vendor/bin/ollama" ]] \
+   && ! command -v ollama >/dev/null 2>&1; then
+  echo "ERROR: Ollama is not installed. Run SVLR's one-time setup first:" >&2
+  echo "  cd '${SVLR_DIR}' && pixi run setup-svlr" >&2
   exit 1
 fi
 

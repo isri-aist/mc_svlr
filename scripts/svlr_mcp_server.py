@@ -17,6 +17,7 @@ import rclpy
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from rclpy.action import ActionClient
+from rclpy.action.client import ClientGoalHandle
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.signals import SignalHandlerOptions
@@ -30,8 +31,11 @@ PORT = 8001
 
 # Time to find the controller on the ROS 2 network, in seconds
 DISCOVERY_TIMEOUT = 3.0
-# Must stay longer than the controller's own time limit for a command (30 s by default), in seconds
+# Must stay longer than the controller's own time limit for a command (command_timeout in its configuration, 30 s by
+# default), so that the controller's result arrives first, in seconds
 COMMAND_TIMEOUT = 40.0
+# The controller ends a command within one control iteration of a cancel request, in seconds
+STOP_TIMEOUT = 3.0
 # The controller answers get_state at once, in seconds
 STATE_TIMEOUT = 3.0
 POLL_PERIOD = 0.02
@@ -63,6 +67,8 @@ class ControllerClient:
             node, ExecuteCommand, "/svlr/execute_command"
         )
         self._state_client = node.create_client(GetState, "/svlr/get_state")
+        # Goals sent by run() that have not ended yet: the futures of their goal handles
+        self._running: list[Future] = []
 
     async def run(self, goal: ExecuteCommand.Goal) -> str:
         """Run a command until it ends. Returns its outcome, or raises a ToolError with the outcome and the reason."""
@@ -70,21 +76,57 @@ class ControllerClient:
         await self._find_controller(is_ready)
 
         deadline = time.monotonic() + COMMAND_TIMEOUT
-        timeout_error = f"unknown: no result from the controller after {COMMAND_TIMEOUT:.0f} s, the robot may still be moving"
-        goal_handle = await self._wait(
-            self._action_client.send_goal_async(goal), is_ready, deadline, timeout_error
-        )
-        # The controller accepts every goal, and rejects a command through its result
-        if not goal_handle.accepted:
-            raise ToolError("rejected: the controller refused the goal")
-        response = await self._wait(
-            goal_handle.get_result_async(), is_ready, deadline, timeout_error
-        )
+        timeout_error = f"unknown: no result from the controller after {COMMAND_TIMEOUT:.0f} s, the server asked it to stop the command"
+        # Listed while it is sent too, so that stop() sees it
+        sent = self._action_client.send_goal_async(goal)
+        self._running.append(sent)
+        goal_handle: ClientGoalHandle | None = None
+        try:
+            goal_handle = await self._wait(sent, is_ready, deadline, timeout_error)
+            # The controller accepts every goal, and rejects a command through its result
+            if not goal_handle.accepted:
+                raise ToolError("rejected: the controller refused the goal")
+            response = await self._wait(
+                goal_handle.get_result_async(), is_ready, deadline, timeout_error
+            )
+        except BaseException:
+            # Gave up, or the MCP request was cancelled: don't leave the robot moving with nobody waiting for it
+            if goal_handle is not None and goal_handle.accepted:
+                goal_handle.cancel_goal_async()
+            raise
+        finally:
+            self._running.remove(sent)
 
         result = response.result
         if result.outcome not in SUCCESSFUL_OUTCOMES:
             raise ToolError(f"{result.outcome}: {result.reason}")
         return result.outcome
+
+    async def stop(self) -> str:
+        """Cancel the commands that run() is waiting for, and wait until they have ended."""
+        if not self._running:
+            return "nothing to stop: no move_to is running"
+        is_ready = self._action_client.server_is_ready
+        deadline = time.monotonic() + STOP_TIMEOUT
+        timeout_error = f"unknown: the command did not stop within {STOP_TIMEOUT:.0f} s"
+
+        goal_handles = []
+        for sent in list(self._running):
+            goal_handle = await self._wait(sent, is_ready, deadline, timeout_error)
+            if goal_handle.accepted:
+                goal_handle.cancel_goal_async()
+                goal_handles.append(goal_handle)
+
+        outcomes = []
+        for goal_handle in goal_handles:
+            response = await self._wait(
+                goal_handle.get_result_async(), is_ready, deadline, timeout_error
+            )
+            outcomes.append(response.result.outcome)
+        if ExecuteCommand.Result.CANCELLED in outcomes:
+            return "stopped: the robot holds its position"
+        # The command ended in the meantime, and its own call reports how
+        return f"nothing to stop: the command had already ended ({', '.join(outcomes)})"
 
     async def get_state(self) -> RobotState:
         """The flange position and what the robot is doing. Raises a ToolError if the controller doesn't answer."""
@@ -140,15 +182,26 @@ def create_server(controller: ControllerClient) -> MCPServer:
         The position is the flange's, not the fingertips': z is the flange height, and the fingertips are about 0.22 m
         beyond the flange. With the gripper pointing down, add 0.22 m to the height the fingertips must reach.
 
-        Returns "reached" once the flange has arrived. Fails with the outcome and the reason otherwise, for example
-        when the robot is not ready (see get_state) or the position is outside the motion bounds. The reason gives the
-        bounds.
+        Returns "reached" once the flange has arrived. Fails with the outcome and the reason otherwise:
+        "rejected" when the robot is not ready (see get_state) or the position is outside the motion bounds (the reason
+        gives the bounds), "timeout" when the flange doesn't arrive within the controller's time limit (the reason gives
+        it; the target may be out of reach), "cancelled" after stop. After a timeout or a stop the robot holds
+        its position and accepts the next command.
         """
         goal = ExecuteCommand.Goal()
         goal.position.x = x
         goal.position.y = y
         goal.position.z = z
         return await controller.run(goal)
+
+    @server.tool()
+    async def stop() -> str:
+        """Stop the running move_to: the robot holds its position, and that move_to fails as "cancelled".
+
+        Returns once the command has ended. The batch stays open: the next command can follow at once. With no command
+        running, it does nothing and says so. This is not an emergency stop: use the hardware e-stop for safety.
+        """
+        return await controller.stop()
 
     @server.tool()
     async def get_state() -> RobotState:

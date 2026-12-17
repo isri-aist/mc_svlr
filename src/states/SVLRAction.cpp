@@ -110,6 +110,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
     if(command_)
     {
       running_actions_ = true;
+      command_time_ = 0.0;
       // Keep the current orientation
       gripper_pose_w = sva::PTransformd(ctl.robot().frame(frame_).position().rotation(), command_->position());
       end_effector_task_->set_ef_pose(gripper_pose_w);
@@ -190,17 +191,43 @@ double SVLRAction::distanceToTarget(const mc_control::fsm::Controller & ctl) con
   return (ctl.robot().frame(frame_).position().translation() - gripper_pose_w.translation()).norm();
 }
 
-void SVLRAction::runCommand(mc_control::fsm::Controller & ctl)
+void SVLRAction::runCommand(MCSVLRController & ctl)
 {
   const double distance = distanceToTarget(ctl);
   command_->setRemainingDistance(distance);
+  command_time_ += ctl.timeStep;
 
   if(distance < position_tolerance_)
   {
-    command_->finish(Command::Result::REACHED);
-    command_.reset();
-    running_actions_ = false;
+    endCommand(Command::Result::REACHED);
   }
+  else if(command_->cancelRequested())
+  {
+    holdPosition(ctl);
+    endCommand(Command::Result::CANCELLED, "stopped by the client, the robot holds its position");
+  }
+  else if(command_time_ >= ctl.command_timeout_)
+  {
+    holdPosition(ctl);
+    endCommand(Command::Result::TIMEOUT,
+               fmt::format("the target was not reached within {} s, the robot holds its position (the target may be "
+                           "out of reach)",
+                           ctl.command_timeout_));
+  }
+}
+
+void SVLRAction::holdPosition(const mc_control::fsm::Controller & ctl)
+{
+  gripper_pose_w = ctl.robot().frame(frame_).position();
+  end_effector_task_->set_ef_pose(gripper_pose_w);
+}
+
+void SVLRAction::endCommand(const std::string & outcome, const std::string & reason)
+{
+  mc_rtc::log::info("[{}] Command ended: {}{}{}", name(), outcome, reason.empty() ? "" : ", ", reason);
+  command_->finish(outcome, reason);
+  command_.reset();
+  running_actions_ = false;
 }
 
 void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)

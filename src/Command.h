@@ -41,6 +41,19 @@ public:
     finished_ = true;
   }
 
+  /** ROS thread: ask the control loop to stop the command. It then holds its position and ends the command as
+   * cancelled, unless the command ends otherwise first. */
+  void requestCancel()
+  {
+    cancel_requested_ = true;
+  }
+
+  /** Control loop: whether the client asked to stop the command. */
+  bool cancelRequested() const
+  {
+    return cancel_requested_;
+  }
+
   /** ROS thread: distance left to the target, negative until the command starts. */
   double remainingDistance() const
   {
@@ -66,6 +79,7 @@ public:
 private:
   const Eigen::Vector3d position_;
   std::atomic<double> remaining_distance_{-1.0};
+  std::atomic<bool> cancel_requested_{false};
   std::string outcome_;
   std::string reason_;
   std::atomic<bool> finished_{false};

@@ -15,6 +15,8 @@
 
 #include "../Command.h"
 
+struct MCSVLRController;
+
 struct SVLRAction : mc_control::fsm::State
 {
   void configure(const mc_rtc::Configuration & config) override;
@@ -54,7 +56,12 @@ private:
 
   // Running command from the ExecuteCommand ROS 2 action; null while actions_ runs
   std::shared_ptr<Command> command_;
-  void runCommand(mc_control::fsm::Controller & ctl);
+  // Time since command_ started, in seconds
+  double command_time_ = 0.0;
+  void runCommand(MCSVLRController & ctl);
+  // Make the current position the target, so the robot stops where it is
+  void holdPosition(const mc_control::fsm::Controller & ctl);
+  void endCommand(const std::string & outcome, const std::string & reason = "");
 
   sva::PTransformd gripper_pose_w;
   double distanceToTarget(const mc_control::fsm::Controller & ctl) const;

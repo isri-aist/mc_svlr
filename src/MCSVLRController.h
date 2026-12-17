@@ -44,6 +44,10 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
   /** Frame commanded by SVLRAction and reported on /current_pose (`end_effector_frame` in the controller YAML). */
   std::string end_effector_frame_ = "wrist_3_link";
 
+  /** Time limit of a command from the ExecuteCommand ROS 2 action, in seconds (`command_timeout` in the controller
+   * YAML). When it runs out, the robot holds its position and the command ends as timeout. */
+  double command_timeout_ = 30.0;
+
 private:
   /** Box that the target of every command from the ExecuteCommand ROS 2 action must lie in (`motion_bounds` in the
    * controller YAML). Commands from the HTTP path are not checked. */

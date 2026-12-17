@@ -20,8 +20,9 @@
 /** Serves the ExecuteCommand ROS 2 action and the GetState ROS 2 service on its own node and executor thread.
  *
  * Every goal is accepted and handed to the control loop as a Command. The ROS thread then polls the command to publish
- * its feedback and its result, so the control loop never calls ROS. GetState answers from the last state the control
- * loop reported.
+ * its feedback and its result, so the control loop never calls ROS. A cancel request is accepted and passed on to the
+ * command; the goal ends as canceled only if the control loop then ends the command as cancelled. GetState answers from
+ * the last state the control loop reported.
  */
 class CommandServer
 {
@@ -50,6 +51,8 @@ private:
   };
 
   void acceptGoal(const std::shared_ptr<GoalHandle> & handle);
+
+  rclcpp_action::CancelResponse cancelGoal(const std::shared_ptr<GoalHandle> & handle);
 
   void publishUpdates();
 

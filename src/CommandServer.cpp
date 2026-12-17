@@ -10,9 +10,8 @@ CommandServer::CommandServer()
 
   server_ = rclcpp_action::create_server<ExecuteCommand>(
       node_, "/svlr/execute_command", [](const rclcpp_action::GoalUUID &, std::shared_ptr<const ExecuteCommand::Goal>)
-      { return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE; },
-      [](const std::shared_ptr<GoalHandle> &) { return rclcpp_action::CancelResponse::REJECT; },
-      [this](const std::shared_ptr<GoalHandle> & handle) { acceptGoal(handle); });
+      { return rclcpp_action::GoalResponse::ACCEPT_AND_EXECUTE; }, [this](const std::shared_ptr<GoalHandle> & handle)
+      { return cancelGoal(handle); }, [this](const std::shared_ptr<GoalHandle> & handle) { acceptGoal(handle); });
 
   get_state_service_ = node_->create_service<svlr_msgs::srv::GetState>(
       "/svlr/get_state",
@@ -96,6 +95,19 @@ void CommandServer::acceptGoal(const std::shared_ptr<GoalHandle> & handle)
   received_.push_back(command);
 }
 
+rclcpp_action::CancelResponse CommandServer::cancelGoal(const std::shared_ptr<GoalHandle> & handle)
+{
+  for(const auto & goal : active_goals_)
+  {
+    if(goal.handle == handle)
+    {
+      goal.command->requestCancel();
+      return rclcpp_action::CancelResponse::ACCEPT;
+    }
+  }
+  return rclcpp_action::CancelResponse::REJECT;
+}
+
 void CommandServer::publishUpdates()
 {
   for(auto it = active_goals_.begin(); it != active_goals_.end();)
@@ -109,6 +121,10 @@ void CommandServer::publishUpdates()
       if(result->outcome == ExecuteCommand::Result::REACHED)
       {
         it->handle->succeed(result);
+      }
+      else if(result->outcome == ExecuteCommand::Result::CANCELLED && it->handle->is_canceling())
+      {
+        it->handle->canceled(result);
       }
       else
       {

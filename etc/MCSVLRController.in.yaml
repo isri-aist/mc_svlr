@@ -45,6 +45,12 @@ motion_bounds:
   min: [-0.75, -0.40, 0.25]
   max: [-0.25, 0.40, 0.75]
 
+# Time limit of a command from the ExecuteCommand ROS 2 action (the MCP server), in seconds. When it runs out, the
+# robot holds its position, the command ends as timeout and the next command is accepted. Keep it below the MCP
+# server's own limit (COMMAND_TIMEOUT in scripts/svlr_mcp_server.py, 40 s), so that this result arrives first.
+# Commands from the HTTP bridge have no time limit.
+command_timeout: 30.0
+
 # Some options for a specific robot
 ur7e:
   posture:

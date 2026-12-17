@@ -65,6 +65,13 @@ MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const
                          "rejected");
   }
 
+  config("command_timeout", command_timeout_);
+  if(!(command_timeout_ > 0))
+  {
+    mc_rtc::log::error_and_throw("[MCSVLRController] command_timeout must be positive");
+  }
+  mc_rtc::log::info("[MCSVLRController] Command time limit: {} s", command_timeout_);
+
   datastore().make<RobotState>(ROBOT_STATE_KEY, RobotState::Homing);
 
   ros_node_ = mc_rtc::ROSBridge::get_node_handle();

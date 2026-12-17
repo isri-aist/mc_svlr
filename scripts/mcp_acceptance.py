@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Acceptance checks of the MCP server: calls its tools like any MCP client and prints PASS or FAIL for each check.
 
+Takes about a minute after the start button, most of it waiting for the controller's time limit (30 s by default).
+
 Needs the simulation, freshly started, and the MCP server:
     scripts/controller.sh sim
     scripts/mcp_server.sh
@@ -23,6 +25,8 @@ POSITION_A = {"x": -0.50, "y": 0.25, "z": 0.50}
 POSITION_B = {"x": -0.50, "y": 0.05, "z": 0.50}
 # Reachable, but below the motion bounds of the controller configuration
 OUTSIDE_BOUNDS = {"x": -0.50, "y": 0.05, "z": 0.10}
+# Inside the motion bounds, but about 1.1 m from the base: beyond the arm's reach
+UNREACHABLE = {"x": -0.75, "y": 0.40, "z": 0.75}
 
 HOMING_TIMEOUT = 30.0
 # A move ends within 4 mm of its target and the arm keeps settling after that, so "does not move" allows this much, in
@@ -142,6 +146,80 @@ async def check_outside_bounds(client: Client) -> None:
     )
 
 
+async def check_holds_position(client: Client, name: str) -> None:
+    """The robot stays where it is, and is ready for the next command."""
+    # The arm was moving when the command ended: let it settle first
+    await asyncio.sleep(SETTLE_TIME)
+    before = (await get_state(client))["position"]
+    await asyncio.sleep(SETTLE_TIME)
+    after = await get_state(client)
+    moved = distance(before, after["position"])
+    check(
+        f"the robot holds its position and is ready after {name}",
+        moved < HOLD_TOLERANCE and after["state"] == "ready",
+        f"{moved * 1000:.1f} mm, {after['state']}",
+    )
+
+
+async def check_next_move(client: Client, name: str) -> None:
+    result = await client.call_tool("move_to", POSITION_A)
+    check(
+        f"the next move after {name} arrives",
+        not result.is_error and text(result) == "reached",
+        text(result),
+    )
+
+
+async def check_timeout(client: Client) -> None:
+    """Check 4: a target inside the bounds but unreachable times out, and the next command works."""
+    result = await client.call_tool("move_to", UNREACHABLE)
+    check(
+        "a move to an unreachable target times out",
+        result.is_error and "timeout: " in text(result),
+        text(result),
+    )
+    await check_holds_position(client, "a timeout")
+    await check_next_move(client, "a timeout")
+
+
+async def check_stop(client: Client) -> None:
+    """Check 5: stop during a move ends it and the robot holds position. The batch stays open."""
+    result = await client.call_tool("stop", {})
+    check(
+        "stop with nothing running does nothing and says so",
+        not result.is_error and text(result).startswith("nothing to stop"),
+        text(result),
+    )
+
+    # From POSITION_A, a move that takes a few seconds
+    move = asyncio.create_task(client.call_tool("move_to", POSITION_B))
+    await asyncio.sleep(1.0)
+    state = (await get_state(client))["state"]
+    check("get_state reports moving during a move", state == "moving", state)
+
+    result = await client.call_tool("stop", {})
+    check(
+        "stop during a move stops it",
+        not result.is_error and text(result).startswith("stopped"),
+        text(result),
+    )
+    result = await move
+    check(
+        "the stopped move returns cancelled",
+        result.is_error and "cancelled: " in text(result),
+        text(result),
+    )
+
+    await check_holds_position(client, "a stop")
+    left = distance((await get_state(client))["position"], POSITION_B)
+    check(
+        "the robot stopped short of the target",
+        left > 0.02,
+        f"{left * 1000:.0f} mm from it",
+    )
+    await check_next_move(client, "a stop")
+
+
 async def run_checks(client: Client) -> None:
     await check_tool_descriptions(client)
     await check_blocked_before_start(client)
@@ -151,6 +229,8 @@ async def run_checks(client: Client) -> None:
 
     await check_moves(client)
     await check_outside_bounds(client)
+    await check_timeout(client)
+    await check_stop(client)
 
 
 async def main() -> None:

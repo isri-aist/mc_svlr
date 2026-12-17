@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs once after the devcontainer is created: imports the SVLR repository,
-# writes the shell environment and builds the SVLR dependencies.
+# writes the shell environment, builds the SVLR dependencies and creates the MCP
+# server's virtual environment.
 set -euo pipefail
 
 export PATH="/opt/pixi/bin:${PATH}"
@@ -132,6 +133,7 @@ build "${PROJECT_DIR}" sudo
 # ── MCP server ───────────────────────────────────────────────────────────────
 #
 # The MCP SDK comes from PyPI; rclpy comes from ROS 2, hence the system packages.
+# virtualenv, not "python3 -m venv": the image has no python3-venv (ensurepip).
 echo "==> Creating the MCP server's virtual environment"
 rm -rf "${MCP_VENV_DIR}"
 virtualenv --system-site-packages "${MCP_VENV_DIR}"

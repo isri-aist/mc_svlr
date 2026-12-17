@@ -27,7 +27,7 @@ PORT = 8001
 
 # Time to find the controller on the ROS 2 network, in seconds
 DISCOVERY_TIMEOUT = 3.0
-# Must stay longer than the controller's own time limit for a command, in seconds
+# Must stay longer than the controller's own time limit for a command (30 s by default), in seconds
 COMMAND_TIMEOUT = 40.0
 POLL_PERIOD = 0.02
 
@@ -57,6 +57,8 @@ class CommandClient:
             self._action_client.send_goal_async(goal), deadline
         )
         # The controller accepts every goal, and rejects a command through its result
+        if not goal_handle.accepted:
+            raise ToolError("rejected: the controller refused the goal")
         response = await self._wait(goal_handle.get_result_async(), deadline)
 
         result = response.result

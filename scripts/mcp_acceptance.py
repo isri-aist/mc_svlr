@@ -40,7 +40,7 @@ def text(result: CallToolResult) -> str:
     return " ".join(block.text for block in result.content if block.type == "text")
 
 
-async def move_once_home(client: Client, position: dict[str, float]) -> CallToolResult:
+async def move_when_home(client: Client, position: dict[str, float]) -> CallToolResult:
     """Repeat a move until the controller stops rejecting it, i.e. until the robot is home."""
     deadline = time.monotonic() + HOMING_TIMEOUT
     while True:
@@ -72,7 +72,7 @@ async def check_blocked_before_start(client: Client) -> None:
 
 
 async def check_moves(client: Client) -> None:
-    result = await move_once_home(client, POSITION_A)
+    result = await move_when_home(client, POSITION_A)
     check(
         "a move arrives",
         not result.is_error and text(result) == "reached",

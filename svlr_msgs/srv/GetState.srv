@@ -1,0 +1,11 @@
+# Where the robot is and what it is doing. Answered in every FSM state.
+---
+string WAITING_FOR_START=waiting_for_start
+string READY=ready
+string MOVING=moving
+string HOMING=homing
+
+# Position of the end-effector frame (the flange), in metres, in the robot base frame
+geometry_msgs/Point position
+# One of the constants above
+string state

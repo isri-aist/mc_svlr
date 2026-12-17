@@ -100,6 +100,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
   std::unique_lock<std::mutex> lock(actions_mutex, std::try_to_lock);
   if(!lock)
   {
+    ctl.datastore().assign(ROBOT_STATE_KEY, RobotState::Moving);
     return false;
   }
 
@@ -177,11 +178,10 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
       gripper_moved_ = true;
 
       mc_rtc::log::info("Low-level action complete; waiting for next action");
-
-      return false;
     }
   }
 
+  ctl.datastore().assign(ROBOT_STATE_KEY, running_actions_ ? RobotState::Moving : RobotState::Ready);
   return false;
 }
 

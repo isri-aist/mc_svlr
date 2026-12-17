@@ -37,6 +37,14 @@ collisions:
 # with its own `frame` key, but /current_pose always uses this one.
 end_effector_frame: wrist_3_link
 
+# Box that every target of the ExecuteCommand ROS 2 action (the MCP server) must lie in: the end_effector_frame
+# position, in metres, in the robot base frame. A target outside it is rejected, and without this key every such
+# command is. Commands from the HTTP bridge are not checked.
+# Cautious values for simulation, around the home position: measure them on the real table before any real-robot run.
+motion_bounds:
+  min: [-0.75, -0.40, 0.25]
+  max: [-0.25, 0.40, 0.75]
+
 # Some options for a specific robot
 ur7e:
   posture:

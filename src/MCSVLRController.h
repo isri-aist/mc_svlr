@@ -6,14 +6,17 @@
 #include <mc_control/fsm/Controller.h>
 
 #include "Command.h"
+#include "RobotState.h"
 #include "api.h"
+
+#include <Eigen/Core>
 
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
-#include <utility>
 
 class CommandServer;
 
@@ -29,12 +32,11 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
 
   /** Take the command received in this iteration, or nullptr. The caller must finish it.
    *
-   * For the FSM state that executes commands: a command that no state takes is rejected at the end of the iteration.
+   * For the FSM state that executes commands, when it is ready for one. A command outside the motion bounds, or any
+   * command when no motion bounds are configured, is rejected here and not returned. A command that no state takes is
+   * rejected at the end of the iteration, with a reason that depends on the reported RobotState.
    */
-  std::shared_ptr<Command> takeCommand()
-  {
-    return std::exchange(received_command_, nullptr);
-  }
+  std::shared_ptr<Command> takeCommand();
 
   float stiffness_ = 75.0;
   float damping_ = 100.0;
@@ -43,6 +45,25 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
   std::string end_effector_frame_ = "wrist_3_link";
 
 private:
+  /** Box that the target of every command from the ExecuteCommand ROS 2 action must lie in (`motion_bounds` in the
+   * controller YAML). Commands from the HTTP path are not checked. */
+  struct MotionBounds
+  {
+    Eigen::Vector3d min;
+    Eigen::Vector3d max;
+
+    /** False for NaN coordinates too. */
+    bool contains(const Eigen::Vector3d & position) const
+    {
+      return (position.array() >= min.array()).all() && (position.array() <= max.array()).all();
+    }
+
+    /** For logs and rejection reasons. */
+    std::string describe() const;
+  };
+
+  std::optional<MotionBounds> motion_bounds_;
+
   void posePublisherLoop();
 
   rclcpp::Node::SharedPtr ros_node_;

@@ -13,6 +13,7 @@ rosidl_generate_interfaces(
   "msg/Action.msg"
   "msg/Actions.msg"
   "action/ExecuteCommand.action"
+  "srv/GetState.srv"
   DEPENDENCIES
   std_msgs
   geometry_msgs

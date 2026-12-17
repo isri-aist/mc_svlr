@@ -21,8 +21,14 @@ SERVER_URL = "http://127.0.0.1:8001/mcp"
 # Flange positions near home, in metres in the robot base frame
 POSITION_A = {"x": -0.50, "y": 0.25, "z": 0.50}
 POSITION_B = {"x": -0.50, "y": 0.05, "z": 0.50}
+# Reachable, but below the motion bounds of the controller configuration
+OUTSIDE_BOUNDS = {"x": -0.50, "y": 0.05, "z": 0.10}
 
 HOMING_TIMEOUT = 30.0
+# A move ends within 4 mm of its target and the arm keeps settling after that, so "does not move" allows this much, in
+# metres. A move that wasn't rejected would cover far more during SETTLE_TIME.
+HOLD_TOLERANCE = 2e-3
+SETTLE_TIME = 2.0
 
 failed_checks: list[str] = []
 
@@ -40,14 +46,30 @@ def text(result: CallToolResult) -> str:
     return " ".join(block.text for block in result.content if block.type == "text")
 
 
-async def move_when_home(client: Client, position: dict[str, float]) -> CallToolResult:
-    """Repeat a move until the controller stops rejecting it, i.e. until the robot is home."""
+class GetStateFailed(Exception):
+    pass
+
+
+async def get_state(client: Client) -> dict:
+    """The result of get_state: {"position": {"x", "y", "z"}, "state"}."""
+    result = await client.call_tool("get_state", {})
+    if result.is_error or not result.structured_content:
+        raise GetStateFailed(text(result))
+    return result.structured_content
+
+
+async def wait_until_ready(client: Client) -> str:
+    """Wait for the robot to be home and ready. Returns the last state."""
     deadline = time.monotonic() + HOMING_TIMEOUT
     while True:
-        result = await client.call_tool("move_to", position)
-        if "rejected" not in text(result) or time.monotonic() > deadline:
-            return result
+        state = (await get_state(client))["state"]
+        if state == "ready" or time.monotonic() > deadline:
+            return state
         await asyncio.sleep(0.5)
+
+
+def distance(a: dict[str, float], b: dict[str, float]) -> float:
+    return sum((a[axis] - b[axis]) ** 2 for axis in "xyz") ** 0.5
 
 
 async def check_tool_descriptions(client: Client) -> None:
@@ -62,17 +84,23 @@ async def check_tool_descriptions(client: Client) -> None:
 
 
 async def check_blocked_before_start(client: Client) -> None:
+    """Check 1: a command before the start button is pressed is rejected."""
+    state = (await get_state(client))["state"]
+    check("get_state reports waiting_for_start", state == "waiting_for_start", state)
+
     result = await client.call_tool("move_to", POSITION_A)
-    reason = text(result).partition("rejected: ")[2]
     check(
-        "a move before the start is an error with a reason",
-        bool(result.is_error and reason),
+        "a move before the start is rejected as not started",
+        result.is_error and "rejected: not started" in text(result),
         text(result),
     )
 
 
 async def check_moves(client: Client) -> None:
-    result = await move_when_home(client, POSITION_A)
+    state = await wait_until_ready(client)
+    check("get_state reports ready once the robot is home", state == "ready", state)
+
+    result = await client.call_tool("move_to", POSITION_A)
     check(
         "a move arrives",
         not result.is_error and text(result) == "reached",
@@ -91,15 +119,47 @@ async def check_moves(client: Client) -> None:
     check("a move returns only when it has ended", duration > 1.0, f"{duration:.1f} s")
 
 
+async def check_outside_bounds(client: Client) -> None:
+    """Check 3: a target outside the motion bounds is rejected and the robot does not move."""
+    # A move ends within a few millimetres of its target: let the arm settle first
+    await asyncio.sleep(SETTLE_TIME)
+    before = (await get_state(client))["position"]
+    result = await client.call_tool("move_to", OUTSIDE_BOUNDS)
+    check(
+        "a move outside the motion bounds is rejected with the bounds",
+        result.is_error
+        and "rejected: outside the motion bounds (x in [" in text(result),
+        text(result),
+    )
+
+    await asyncio.sleep(SETTLE_TIME)
+    after = await get_state(client)
+    moved = distance(before, after["position"])
+    check(
+        "the robot does not move after a move outside the motion bounds",
+        moved < HOLD_TOLERANCE and after["state"] == "ready",
+        f"{moved * 1000:.1f} mm, {after['state']}",
+    )
+
+
+async def run_checks(client: Client) -> None:
+    await check_tool_descriptions(client)
+    await check_blocked_before_start(client)
+
+    prompt = "\nPress 'Enable initial motion' (SVLR > Safety) in the mc_rtc GUI, then Enter here: "
+    await asyncio.to_thread(input, prompt)
+
+    await check_moves(client)
+    await check_outside_bounds(client)
+
+
 async def main() -> None:
     async with Client(SERVER_URL) as client:
-        await check_tool_descriptions(client)
-        await check_blocked_before_start(client)
-
-        prompt = "\nPress 'Enable initial motion' (SVLR > Safety) in the mc_rtc GUI, then Enter here: "
-        await asyncio.to_thread(input, prompt)
-
-        await check_moves(client)
+        try:
+            await run_checks(client)
+        except GetStateFailed as error:
+            # The later checks need the state
+            check("get_state answers", False, str(error))
 
     print(
         f"\n{len(failed_checks)} check(s) failed"

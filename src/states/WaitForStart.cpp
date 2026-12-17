@@ -1,5 +1,7 @@
 #include "WaitForStart.h"
 
+#include "../RobotState.h"
+
 #include <mc_control/fsm/Controller.h>
 #include <mc_rtc/gui/Button.h>
 #include <mc_rtc/logging.h>
@@ -14,8 +16,10 @@ void WaitForStart::start(mc_control::fsm::Controller & ctl)
   mc_rtc::log::warning("SVLR motion is blocked. Press 'Enable initial motion' in the GUI to continue.");
 }
 
-bool WaitForStart::run(mc_control::fsm::Controller &)
+bool WaitForStart::run(mc_control::fsm::Controller & ctl)
 {
+  ctl.datastore().assign(ROBOT_STATE_KEY, RobotState::WaitingForStart);
+
   if(startRequested_)
   {
     output("Start");

@@ -8,6 +8,33 @@
 #include <Eigen/Geometry>
 
 #include <chrono>
+#include <utility>
+
+namespace
+{
+
+/** Why a command that no FSM state took was rejected. */
+std::string rejectionReason(RobotState state)
+{
+  if(state == RobotState::WaitingForStart)
+  {
+    return "not started (a human must press 'Enable initial motion' in the mc_rtc GUI)";
+  }
+  if(state == RobotState::Homing)
+  {
+    return "homing (retry once the robot is ready)";
+  }
+  // Moving, or Ready because the running command ended in this same iteration
+  return "busy (another command is running)";
+}
+
+} // namespace
+
+std::string MCSVLRController::MotionBounds::describe() const
+{
+  return fmt::format("x in [{}, {}], y in [{}, {}], z in [{}, {}], in metres", min.x(), max.x(), min.y(), max.y(),
+                     min.z(), max.z());
+}
 
 MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const mc_rtc::Configuration & config)
 : mc_control::fsm::Controller(rm, dt, config)
@@ -19,6 +46,26 @@ MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const
                                  end_effector_frame_, robot().name());
   }
   mc_rtc::log::info("[MCSVLRController] End-effector frame: {}", end_effector_frame_);
+
+  if(config.has("motion_bounds"))
+  {
+    const auto bounds = config("motion_bounds");
+    const Eigen::Vector3d min = bounds("min");
+    const Eigen::Vector3d max = bounds("max");
+    if(!(min.array() < max.array()).all())
+    {
+      mc_rtc::log::error_and_throw("[MCSVLRController] motion_bounds: every min must be below its max");
+    }
+    motion_bounds_ = MotionBounds{min, max};
+    mc_rtc::log::info("[MCSVLRController] Motion bounds: {}", motion_bounds_->describe());
+  }
+  else
+  {
+    mc_rtc::log::warning("[MCSVLRController] No motion_bounds: commands from the ExecuteCommand ROS 2 action will be "
+                         "rejected");
+  }
+
+  datastore().make<RobotState>(ROBOT_STATE_KEY, RobotState::Homing);
 
   ros_node_ = mc_rtc::ROSBridge::get_node_handle();
 
@@ -53,6 +100,27 @@ MCSVLRController::~MCSVLRController()
   ros_node_.reset();
 }
 
+std::shared_ptr<Command> MCSVLRController::takeCommand()
+{
+  auto command = std::exchange(received_command_, nullptr);
+  if(!command)
+  {
+    return nullptr;
+  }
+  if(!motion_bounds_)
+  {
+    command->finish(Command::Result::REJECTED,
+                    "no motion bounds configured (set motion_bounds in the controller configuration)");
+    return nullptr;
+  }
+  if(!motion_bounds_->contains(command->position()))
+  {
+    command->finish(Command::Result::REJECTED, "outside the motion bounds (" + motion_bounds_->describe() + ")");
+    return nullptr;
+  }
+  return command;
+}
+
 bool MCSVLRController::run()
 {
   if(command_server_)
@@ -60,11 +128,16 @@ bool MCSVLRController::run()
     received_command_ = command_server_->receive();
   }
 
+  // The FSM state reports what the robot is doing; a state that reports nothing is homing
+  datastore().assign(ROBOT_STATE_KEY, RobotState::Homing);
+
   const bool result = mc_control::fsm::Controller::run();
 
-  if(auto command = takeCommand())
+  const RobotState robot_state = datastore().get<RobotState>(ROBOT_STATE_KEY);
+
+  if(auto command = std::exchange(received_command_, nullptr))
   {
-    command->finish(Command::Result::REJECTED, "the controller is not ready for a command");
+    command->finish(Command::Result::REJECTED, rejectionReason(robot_state));
   }
 
   if(pose_mutex_.try_lock())
@@ -88,6 +161,11 @@ bool MCSVLRController::run()
 
     pose_ready_ = true;
     pose_mutex_.unlock();
+  }
+
+  if(command_server_)
+  {
+    command_server_->reportState(robot().frame(end_effector_frame_).position().translation(), robot_state);
   }
 
   return result;

@@ -1,6 +1,6 @@
 set(controller_SRC MCSVLRController.cpp CommandServer.cpp)
 
-set(controller_HDR MCSVLRController.h Command.h CommandServer.h)
+set(controller_HDR MCSVLRController.h Command.h CommandServer.h RobotState.h)
 
 add_library(${PROJECT_NAME} SHARED ${controller_SRC} ${controller_HDR})
 set_target_properties(${PROJECT_NAME} PROPERTIES COMPILE_FLAGS

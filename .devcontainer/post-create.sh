@@ -12,6 +12,7 @@ EXTRA_DEPS_PREFIX="${HOME}/.local/mc_svlr-deps"
 PIXI_ENVS_DIR="${HOME}/.pixi-envs"
 ENV_FILE="${HOME}/.mc_svlr_env"
 PIXI_BIN="/opt/pixi/bin/pixi"
+MCP_VENV_DIR="${HOME}/.local/mc_svlr-mcp-venv"
 
 BUILD_JOBS="${BUILD_JOBS:-$(nproc)}"
 export CMAKE_BUILD_PARALLEL_LEVEL="${BUILD_JOBS}"
@@ -127,5 +128,13 @@ sudo ldconfig
 # MC_CONTROLLER_INSTALL_PREFIX, i.e. /usr/lib/... for the apt packages),
 # ignoring CMAKE_INSTALL_PREFIX, so this install needs root.
 build "${PROJECT_DIR}" sudo
+
+# ── MCP server ───────────────────────────────────────────────────────────────
+#
+# The MCP SDK comes from PyPI; rclpy comes from ROS 2, hence the system packages.
+echo "==> Creating the MCP server's virtual environment"
+rm -rf "${MCP_VENV_DIR}"
+virtualenv --system-site-packages "${MCP_VENV_DIR}"
+"${MCP_VENV_DIR}/bin/pip" install mcp==2.3.0
 
 echo "==> Done."

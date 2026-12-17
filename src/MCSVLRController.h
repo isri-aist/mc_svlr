@@ -5,12 +5,17 @@
 
 #include <mc_control/fsm/Controller.h>
 
+#include "Command.h"
 #include "api.h"
 
 #include <atomic>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
+
+class CommandServer;
 
 struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Controller
 {
@@ -21,6 +26,15 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
   bool run() override;
 
   void reset(const mc_control::ControllerResetData & reset_data) override;
+
+  /** Take the command received in this iteration, or nullptr. The caller must finish it.
+   *
+   * For the FSM state that executes commands: a command that no state takes is rejected at the end of the iteration.
+   */
+  std::shared_ptr<Command> takeCommand()
+  {
+    return std::exchange(received_command_, nullptr);
+  }
 
   float stiffness_ = 75.0;
   float damping_ = 100.0;
@@ -39,4 +53,7 @@ private:
   std::atomic<bool> pose_ready_{false};
   std::atomic<bool> pose_thread_running_{false};
   std::thread pose_thread_;
+
+  std::unique_ptr<CommandServer> command_server_;
+  std::shared_ptr<Command> received_command_;
 };

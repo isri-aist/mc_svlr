@@ -11,4 +11,6 @@ target_link_libraries(
 target_include_directories(SVLRAction PUBLIC ${svlr_msgs_INCLUDE_DIRS}
                                              ${geometry_msgs_INCLUDE_DIRS})
 
+ament_target_dependencies(SVLRAction PUBLIC svlr_msgs)
+
 add_fsm_data_directory(data)

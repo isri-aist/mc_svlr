@@ -13,6 +13,8 @@
 #include <rclcpp/rclcpp.hpp>
 #include <thread>
 
+#include "../Command.h"
+
 struct SVLRAction : mc_control::fsm::State
 {
   void configure(const mc_rtc::Configuration & config) override;
@@ -50,7 +52,14 @@ private:
   std::thread gripper_thread_;
   int action_counter_;
 
+  // Running command from the ExecuteCommand ROS 2 action; null while actions_ runs
+  std::shared_ptr<Command> command_;
+  void runCommand(mc_control::fsm::Controller & ctl);
+
   sva::PTransformd gripper_pose_w;
+  double distanceToTarget(const mc_control::fsm::Controller & ctl) const;
+  // A target is reached within this distance, in metres
+  static constexpr double position_tolerance_ = 4e-3;
 
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr batch_done_sub_;
   std::atomic<bool> batch_done_{false};

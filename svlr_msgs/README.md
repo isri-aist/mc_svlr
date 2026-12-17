@@ -1,9 +1,15 @@
 # svlr_msgs
 
-ROS 2 messages sent by the bridge (`scripts/svlr_bridge.py`) to `MCSVLRController`:
+ROS 2 interfaces of `MCSVLRController`.
+
+Messages sent by the bridge (`scripts/svlr_bridge.py`):
 
 - `Action`: a target end-effector `pose` (`geometry_msgs/Pose`) and a `gripper_cmd` (`std_msgs/Int16`, raw Robotiq position: 0 open, 255 closed).
 - `Actions`: a `header` and a list of `Action`.
+
+ROS 2 action served by the controller:
+
+- `ExecuteCommand`: moves the end effector to a `position`, reports the remaining distance, and returns an `outcome` and a `reason`.
 
 Originally written by [Bastien Muraccioli](https://github.com/bastien-muraccioli) in [bastien-muraccioli/svlr_msgs](https://github.com/bastien-muraccioli/svlr_msgs) The message definitions are unchanged.
 

@@ -1,0 +1,72 @@
+#pragma once
+
+#include <svlr_msgs/action/execute_command.hpp>
+
+#include <Eigen/Core>
+
+#include <atomic>
+#include <string>
+
+/** A command received through the ExecuteCommand ROS 2 action.
+ *
+ * Shared without locks: the control loop runs it, the ROS thread of CommandServer reports on it.
+ */
+class Command
+{
+public:
+  using Result = svlr_msgs::action::ExecuteCommand::Result;
+
+  explicit Command(const Eigen::Vector3d & position) : position_(position) {}
+
+  /** Target position of the end-effector frame, in the robot base frame. */
+  const Eigen::Vector3d & position() const
+  {
+    return position_;
+  }
+
+  /** Control loop: report the distance left to the target. */
+  void setRemainingDistance(double distance)
+  {
+    remaining_distance_ = distance;
+  }
+
+  /** Control loop: end the command. Must be called exactly once.
+   *
+   * \param outcome One of the constants of Result
+   */
+  void finish(const std::string & outcome, const std::string & reason = "")
+  {
+    outcome_ = outcome;
+    reason_ = reason;
+    finished_ = true;
+  }
+
+  /** ROS thread: distance left to the target, negative until the command starts. */
+  double remainingDistance() const
+  {
+    return remaining_distance_;
+  }
+
+  /** ROS thread: outcome() and reason() may only be read once this is true. */
+  bool finished() const
+  {
+    return finished_;
+  }
+
+  const std::string & outcome() const
+  {
+    return outcome_;
+  }
+
+  const std::string & reason() const
+  {
+    return reason_;
+  }
+
+private:
+  const Eigen::Vector3d position_;
+  std::atomic<double> remaining_distance_{-1.0};
+  std::string outcome_;
+  std::string reason_;
+  std::atomic<bool> finished_{false};
+};

@@ -96,9 +96,31 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
 
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
 
-  if(running_actions_)
+  // Held by actionsCallback while it stores new actions: they run in the next iteration.
+  std::unique_lock<std::mutex> lock(actions_mutex, std::try_to_lock);
+  if(!lock)
   {
-    std::unique_lock<std::mutex> lock(actions_mutex);
+    return false;
+  }
+
+  if(!running_actions_)
+  {
+    command_ = ctl.takeCommand();
+    if(command_)
+    {
+      running_actions_ = true;
+      // Keep the current orientation
+      gripper_pose_w = sva::PTransformd(ctl.robot().frame(frame_).position().rotation(), command_->position());
+      end_effector_task_->set_ef_pose(gripper_pose_w);
+    }
+  }
+
+  if(command_)
+  {
+    runCommand(ctl);
+  }
+  else if(running_actions_)
+  {
     if(action_counter_ < actions_.actions.size())
     {
       if(gripper_moved_)
@@ -108,7 +130,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
         gripper_moved_ = false;
       }
 
-      if((ctl.robot().frame(frame_).position().translation() - gripper_pose_w.translation()).norm() < 4e-3)
+      if(distanceToTarget(ctl) < position_tolerance_)
       {
         const auto currentIndex = action_counter_;
         const auto gripperCommand = actions_.actions.at(currentIndex).gripper_cmd;
@@ -163,8 +185,32 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
   return false;
 }
 
+double SVLRAction::distanceToTarget(const mc_control::fsm::Controller & ctl) const
+{
+  return (ctl.robot().frame(frame_).position().translation() - gripper_pose_w.translation()).norm();
+}
+
+void SVLRAction::runCommand(mc_control::fsm::Controller & ctl)
+{
+  const double distance = distanceToTarget(ctl);
+  command_->setRemainingDistance(distance);
+
+  if(distance < position_tolerance_)
+  {
+    command_->finish(Command::Result::REACHED);
+    command_.reset();
+    running_actions_ = false;
+  }
+}
+
 void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
 {
+  if(command_)
+  {
+    command_->finish(Command::Result::CANCELLED, "the batch ended");
+    command_.reset();
+  }
+
   auto & ctl = static_cast<MCSVLRController &>(ctl_);
   running_actions_ = false;
   action_counter_ = 0;
@@ -196,9 +242,15 @@ void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
 
 void SVLRAction::actionsCallback(const std::shared_ptr<const svlr_msgs::msg::Actions> msg)
 {
+  if(running_actions_)
+  {
+    return;
+  }
+
+  std::unique_lock<std::mutex> lock(actions_mutex);
+  // The control loop may have started a command in the meantime
   if(!running_actions_)
   {
-    std::unique_lock<std::mutex> lock(actions_mutex);
     actions_ = *msg;
     running_actions_ = true;
   }

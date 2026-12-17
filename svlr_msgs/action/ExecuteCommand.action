@@ -1,0 +1,19 @@
+# Run one command and report how it ended.
+
+# Target position of the end-effector frame, in metres, in the robot base frame.
+# The current orientation is kept.
+geometry_msgs/Point position
+---
+string REACHED=reached
+string SENT=sent
+string TIMEOUT=timeout
+string CANCELLED=cancelled
+string REJECTED=rejected
+
+# One of the constants above
+string outcome
+# Why the command did not succeed, empty otherwise
+string reason
+---
+# Distance left to the target, in metres
+float64 remaining_distance

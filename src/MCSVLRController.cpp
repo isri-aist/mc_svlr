@@ -1,5 +1,7 @@
 #include "MCSVLRController.h"
 
+#include "CommandServer.h"
+
 #include <mc_rtc/logging.h>
 #include <mc_rtc_ros/ros.h>
 
@@ -22,7 +24,8 @@ MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const
 
   if(!ros_node_)
   {
-    mc_rtc::log::warning("ROS node is unavailable, /current_pose will not be published");
+    mc_rtc::log::warning(
+        "ROS node is unavailable, /current_pose will not be published and commands cannot be received");
   }
   else
   {
@@ -30,6 +33,8 @@ MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const
 
     pose_thread_running_ = true;
     pose_thread_ = std::thread([this]() { posePublisherLoop(); });
+
+    command_server_ = std::make_unique<CommandServer>();
   }
 
   mc_rtc::log::success("MCSVLRController init done");
@@ -50,7 +55,17 @@ MCSVLRController::~MCSVLRController()
 
 bool MCSVLRController::run()
 {
+  if(command_server_)
+  {
+    received_command_ = command_server_->receive();
+  }
+
   const bool result = mc_control::fsm::Controller::run();
+
+  if(auto command = takeCommand())
+  {
+    command->finish(Command::Result::REJECTED, "the controller is not ready for a command");
+  }
 
   if(pose_mutex_.try_lock())
   {

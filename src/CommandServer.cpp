@@ -1,6 +1,7 @@
 #include "CommandServer.h"
 
 #include <chrono>
+#include <string>
 
 using namespace std::chrono_literals;
 
@@ -87,8 +88,24 @@ void CommandServer::answerGetState(const std::shared_ptr<svlr_msgs::srv::GetStat
 
 void CommandServer::acceptGoal(const std::shared_ptr<GoalHandle> & handle)
 {
-  const auto & position = handle->get_goal()->position;
-  auto command = std::make_shared<Command>(Eigen::Vector3d(position.x, position.y, position.z));
+  const auto & goal = *handle->get_goal();
+  const Eigen::Vector3d position(goal.position.x, goal.position.y, goal.position.z);
+  std::shared_ptr<Command> command;
+  switch(goal.type)
+  {
+    case ExecuteCommand::Goal::MOVE_TO:
+      command = std::make_shared<Command>(Command::Type::MoveTo, position);
+      break;
+    case ExecuteCommand::Goal::END_BATCH:
+      command = std::make_shared<Command>(Command::Type::EndBatch, position);
+      break;
+    default:
+      // Never reaches the control loop: publishUpdates() reports it
+      command = std::make_shared<Command>(Command::Type::MoveTo, position);
+      command->finish(ExecuteCommand::Result::REJECTED, "unknown command type " + std::to_string(goal.type));
+      active_goals_.push_back({handle, command});
+      return;
+  }
   active_goals_.push_back({handle, command});
 
   std::lock_guard<std::mutex> lock(received_mutex_);

@@ -16,9 +16,22 @@ class Command
 public:
   using Result = svlr_msgs::action::ExecuteCommand::Result;
 
-  explicit Command(const Eigen::Vector3d & position) : position_(position) {}
+  enum class Type
+  {
+    /** Move the end-effector frame to position(). */
+    MoveTo,
+    /** End the batch: the robot goes home. */
+    EndBatch
+  };
 
-  /** Target position of the end-effector frame, in the robot base frame. */
+  Command(Type type, const Eigen::Vector3d & position) : type_(type), position_(position) {}
+
+  Type type() const
+  {
+    return type_;
+  }
+
+  /** MoveTo: target position of the end-effector frame, in the robot base frame. */
   const Eigen::Vector3d & position() const
   {
     return position_;
@@ -30,7 +43,8 @@ public:
     remaining_distance_ = distance;
   }
 
-  /** Control loop: end the command. Must be called exactly once.
+  /** Control loop: end the command. Must be called exactly once, and by CommandServer only for a goal it never hands
+   * over.
    *
    * \param outcome One of the constants of Result
    */
@@ -77,6 +91,7 @@ public:
   }
 
 private:
+  const Type type_;
   const Eigen::Vector3d position_;
   std::atomic<double> remaining_distance_{-1.0};
   std::atomic<bool> cancel_requested_{false};

@@ -12,6 +12,7 @@
 #include <mutex>
 #include <rclcpp/executors/single_threaded_executor.hpp>
 #include <thread>
+#include <utility>
 
 void SVLRAction::configure(const mc_rtc::Configuration & config)
 {
@@ -81,6 +82,8 @@ void SVLRAction::start(mc_control::fsm::Controller & ctl_)
   action_counter_ = 0;
   running_actions_ = false;
   gripper_moved_ = true;
+  batch_open_ = false;
+  idle_time_ = 0.0;
 
   mc_rtc::log::info("SVLRAction started");
 }
@@ -107,8 +110,16 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
   if(!running_actions_)
   {
     command_ = ctl.takeCommand();
+    if(command_ && command_->type() == Command::Type::EndBatch)
+    {
+      mc_rtc::log::info("[{}] The client ended the batch, going home", name());
+      ctl.endBatch(std::exchange(command_, nullptr));
+      output("BatchDone");
+      return true;
+    }
     if(command_)
     {
+      batch_open_ = true;
       running_actions_ = true;
       command_time_ = 0.0;
       // Keep the current orientation
@@ -179,6 +190,24 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
       gripper_moved_ = true;
 
       mc_rtc::log::info("Low-level action complete; waiting for next action");
+    }
+  }
+
+  // Fallback for a client that disappeared without ending its batch. Batches of HTTP commands never open it: the bridge
+  // ends them.
+  if(running_actions_)
+  {
+    idle_time_ = 0.0;
+  }
+  else if(batch_open_)
+  {
+    idle_time_ += ctl.timeStep;
+    if(idle_time_ >= ctl.batch_idle_timeout_)
+    {
+      mc_rtc::log::warning("[{}] No command for {} s: the batch has ended, going home", name(),
+                           ctl.batch_idle_timeout_);
+      output("BatchDone");
+      return true;
     }
   }
 

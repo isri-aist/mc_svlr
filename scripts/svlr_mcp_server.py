@@ -34,6 +34,8 @@ DISCOVERY_TIMEOUT = 3.0
 # Must stay longer than the controller's own time limit for a command (command_timeout in its configuration, 30 s by
 # default), so that the controller's result arrives first, in seconds
 COMMAND_TIMEOUT = 40.0
+# Time for end_batch to bring the robot home, in seconds. The controller has no time limit for homing.
+END_BATCH_TIMEOUT = 60.0
 # The controller ends a command within one control iteration of a cancel request, in seconds
 STOP_TIMEOUT = 3.0
 # The controller answers get_state at once, in seconds
@@ -70,16 +72,28 @@ class ControllerClient:
         # Goals sent by run() that have not ended yet: the futures of their goal handles
         self._running: list[Future] = []
 
-    async def run(self, goal: ExecuteCommand.Goal) -> str:
-        """Run a command until it ends. Returns its outcome, or raises a ToolError with the outcome and the reason."""
+    async def run(
+        self,
+        goal: ExecuteCommand.Goal,
+        timeout: float = COMMAND_TIMEOUT,
+        stoppable: bool = True,
+    ) -> str:
+        """Run a command until it ends. Returns its outcome, or raises a ToolError with the outcome and the reason.
+
+        A stoppable command is cancelled by stop(), and when the server gives up on it or the MCP request is cancelled.
+        """
         is_ready = self._action_client.server_is_ready
         await self._find_controller(is_ready)
 
-        deadline = time.monotonic() + COMMAND_TIMEOUT
-        timeout_error = f"unknown: no result from the controller after {COMMAND_TIMEOUT:.0f} s, the server asked it to stop the command"
-        # Listed while it is sent too, so that stop() sees it
+        deadline = time.monotonic() + timeout
+        timeout_error = (
+            f"unknown: no result from the controller after {timeout:.0f} s"
+            + (", the server asked it to stop the command" if stoppable else "")
+        )
         sent = self._action_client.send_goal_async(goal)
-        self._running.append(sent)
+        # Listed while it is sent too, so that stop() sees it
+        running = self._running if stoppable else []
+        running.append(sent)
         goal_handle: ClientGoalHandle | None = None
         try:
             goal_handle = await self._wait(sent, is_ready, deadline, timeout_error)
@@ -91,11 +105,11 @@ class ControllerClient:
             )
         except BaseException:
             # Gave up, or the MCP request was cancelled: don't leave the robot moving with nobody waiting for it
-            if goal_handle is not None and goal_handle.accepted:
+            if stoppable and goal_handle is not None and goal_handle.accepted:
                 goal_handle.cancel_goal_async()
             raise
         finally:
-            self._running.remove(sent)
+            running.remove(sent)
 
         result = response.result
         if result.outcome not in SUCCESSFUL_OUTCOMES:
@@ -189,6 +203,7 @@ def create_server(controller: ControllerClient) -> MCPServer:
         its position and accepts the next command.
         """
         goal = ExecuteCommand.Goal()
+        goal.type = ExecuteCommand.Goal.MOVE_TO
         goal.position.x = x
         goal.position.y = y
         goal.position.z = z
@@ -202,6 +217,20 @@ def create_server(controller: ControllerClient) -> MCPServer:
         running, it does nothing and says so. This is not an emergency stop: use the hardware e-stop for safety.
         """
         return await controller.stop()
+
+    @server.tool()
+    async def end_batch() -> str:
+        """End the batch: the robot goes back to its home posture. The gripper is left as it is.
+
+        Returns once the robot is home and ready for the next batch. Fails with the outcome and the reason otherwise:
+        "rejected" when a command is running (stop it first, or wait for it), the robot is already going home, or the
+        start button has not been pressed. Call it when the work is done. If no command runs for a while (60 s by
+        default), the robot goes home by itself; get_state then reports "homing".
+        """
+        goal = ExecuteCommand.Goal()
+        goal.type = ExecuteCommand.Goal.END_BATCH
+        await controller.run(goal, timeout=END_BATCH_TIMEOUT, stoppable=False)
+        return "home: the robot is home and ready for the next batch"
 
     @server.tool()
     async def get_state() -> RobotState:

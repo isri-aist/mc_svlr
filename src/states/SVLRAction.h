@@ -58,6 +58,10 @@ private:
   std::shared_ptr<Command> command_;
   // Time since command_ started, in seconds
   double command_time_ = 0.0;
+  // Whether a command from the ExecuteCommand ROS 2 action has run since this state started (the robot was home)
+  bool batch_open_ = false;
+  // Time since the last command ended, in seconds, counted while the batch is open
+  double idle_time_ = 0.0;
   void runCommand(MCSVLRController & ctl);
   // Make the current position the target, so the robot stops where it is
   void holdPosition(const mc_control::fsm::Controller & ctl);

@@ -51,6 +51,12 @@ motion_bounds:
 # Commands from the HTTP bridge have no time limit.
 command_timeout: 30.0
 
+# Fallback for an MCP client that disappears without calling end_batch, in seconds: once a command from the
+# ExecuteCommand ROS 2 action has run, the robot goes home by itself after this long without a command. The time does
+# not count while a command runs. The gripper is left as it is. Batches of HTTP commands are not affected: the bridge
+# ends them after 1 s without a command.
+batch_idle_timeout: 60.0
+
 # Some options for a specific robot
 ur7e:
   posture:

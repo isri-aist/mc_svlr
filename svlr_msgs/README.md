@@ -9,7 +9,7 @@ Messages sent by the bridge (`scripts/svlr_bridge.py`):
 
 ROS 2 action and service served by the controller:
 
-- `ExecuteCommand`: moves the end effector to a `position`, reports the remaining distance, and returns an `outcome` and a `reason`.
+- `ExecuteCommand`: runs one command of a given `type` (`MOVE_TO` a `position`, reporting the remaining distance, or `END_BATCH`: go home) and returns an `outcome` and a `reason`.
 - `GetState`: returns the end-effector `position` and the robot `state` (`waiting_for_start`, `ready`, `moving` or `homing`).
 
 Originally written by [Bastien Muraccioli](https://github.com/bastien-muraccioli) in [bastien-muraccioli/svlr_msgs](https://github.com/bastien-muraccioli/svlr_msgs) The message definitions are unchanged.

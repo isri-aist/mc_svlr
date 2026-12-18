@@ -1,8 +1,14 @@
 # Run one command and report how it ended.
 
-# Target position of the end-effector frame, in metres, in the robot base frame.
+uint8 MOVE_TO=0
+uint8 END_BATCH=1
+
+# One of the constants above. The default, MOVE_TO, keeps goals that only give a position valid.
+uint8 type
+# MOVE_TO: target position of the end-effector frame, in metres, in the robot base frame.
 # The current orientation is kept.
 geometry_msgs/Point position
+# END_BATCH: no fields. The robot goes home and the command ends as reached once the robot is home and ready.
 ---
 string REACHED=reached
 string SENT=sent

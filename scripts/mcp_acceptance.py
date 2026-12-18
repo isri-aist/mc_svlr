@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Acceptance checks of the MCP server: calls its tools like any MCP client and prints PASS or FAIL for each check.
 
-Takes about a minute after the start button, most of it waiting for the controller's time limit (30 s by default).
+Takes about a minute and a half after the start button, most of it waiting for the controller's time limit (30 s by
+default).
 
 Needs the simulation, freshly started, and the MCP server:
     scripts/controller.sh sim
@@ -29,6 +30,11 @@ OUTSIDE_BOUNDS = {"x": -0.50, "y": 0.05, "z": 0.10}
 UNREACHABLE = {"x": -0.75, "y": 0.40, "z": 0.75}
 
 HOMING_TIMEOUT = 30.0
+# Longer than the HTTP bridge's 1 s idle timer, which ends an HTTP batch, in seconds
+PAUSE = 3.0
+# How far from the home position the flange may be once homing is complete, in metres: the controller ends homing
+# before the posture is exact (16 mm off seen in simulation). The moves before end_batch end over 0.1 m from home.
+HOME_TOLERANCE = 0.03
 # A move ends within 4 mm of its target and the arm keeps settling after that, so "does not move" allows this much, in
 # metres. A move that wasn't rejected would cover far more during SETTLE_TIME.
 HOLD_TOLERANCE = 2e-3
@@ -100,9 +106,11 @@ async def check_blocked_before_start(client: Client) -> None:
     )
 
 
-async def check_moves(client: Client) -> None:
+async def check_moves(client: Client) -> dict[str, float]:
+    """Returns the home position: where the flange is once the robot is first ready."""
     state = await wait_until_ready(client)
     check("get_state reports ready once the robot is home", state == "ready", state)
+    home = (await get_state(client))["position"]
 
     result = await client.call_tool("move_to", POSITION_A)
     check(
@@ -121,6 +129,7 @@ async def check_moves(client: Client) -> None:
     )
     # The arm can't cover the 0.2 m between the two positions in less than a second
     check("a move returns only when it has ended", duration > 1.0, f"{duration:.1f} s")
+    return home
 
 
 async def check_outside_bounds(client: Client) -> None:
@@ -220,6 +229,60 @@ async def check_stop(client: Client) -> None:
     await check_next_move(client, "a stop")
 
 
+async def check_pause(client: Client) -> None:
+    """Check 6: a pause of more than 1 s between commands does not send the robot home."""
+    await asyncio.sleep(SETTLE_TIME)
+    before = (await get_state(client))["position"]
+    states = set()
+    deadline = time.monotonic() + PAUSE
+    while time.monotonic() < deadline:
+        states.add((await get_state(client))["state"])
+        await asyncio.sleep(0.1)
+    moved = distance(before, (await get_state(client))["position"])
+    check(
+        f"a pause of {PAUSE:.0f} s does not send the robot home",
+        states == {"ready"} and moved < HOLD_TOLERANCE,
+        f"states seen: {', '.join(sorted(states))}; {moved * 1000:.1f} mm",
+    )
+    await check_next_move(client, "a pause")
+
+
+async def check_end_batch(client: Client, home: dict[str, float]) -> None:
+    """Check 7: end_batch returns once the robot is home. It is rejected as busy during a command."""
+    # From POSITION_A, a move that takes a few seconds
+    move = asyncio.create_task(client.call_tool("move_to", POSITION_B))
+    await asyncio.sleep(1.0)
+    result = await client.call_tool("end_batch", {})
+    check(
+        "end_batch during a move is rejected as busy",
+        result.is_error and "rejected: busy" in text(result),
+        text(result),
+    )
+    result = await move
+    check(
+        "the move during that end_batch arrives",
+        not result.is_error and text(result) == "reached",
+        text(result),
+    )
+
+    start = time.monotonic()
+    result = await client.call_tool("end_batch", {})
+    duration = time.monotonic() - start
+    after = await get_state(client)
+    from_home = distance(after["position"], home)
+    check(
+        "end_batch succeeds",
+        not result.is_error,
+        f"{text(result)}, after {duration:.1f} s",
+    )
+    check(
+        "the robot is home and ready when end_batch returns",
+        from_home < HOME_TOLERANCE and after["state"] == "ready",
+        f"{from_home * 1000:.1f} mm from home, {after['state']}",
+    )
+    await check_next_move(client, "end_batch")
+
+
 async def run_checks(client: Client) -> None:
     await check_tool_descriptions(client)
     await check_blocked_before_start(client)
@@ -227,10 +290,12 @@ async def run_checks(client: Client) -> None:
     prompt = "\nPress 'Enable initial motion' (SVLR > Safety) in the mc_rtc GUI, then Enter here: "
     await asyncio.to_thread(input, prompt)
 
-    await check_moves(client)
+    home = await check_moves(client)
     await check_outside_bounds(client)
     await check_timeout(client)
     await check_stop(client)
+    await check_pause(client)
+    await check_end_batch(client, home)
 
 
 async def main() -> None:

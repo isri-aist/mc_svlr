@@ -72,6 +72,13 @@ MCSVLRController::MCSVLRController(mc_rbdyn::RobotModulePtr rm, double dt, const
   }
   mc_rtc::log::info("[MCSVLRController] Command time limit: {} s", command_timeout_);
 
+  config("batch_idle_timeout", batch_idle_timeout_);
+  if(!(batch_idle_timeout_ > 0))
+  {
+    mc_rtc::log::error_and_throw("[MCSVLRController] batch_idle_timeout must be positive");
+  }
+  mc_rtc::log::info("[MCSVLRController] An open batch ends after {} s without a command", batch_idle_timeout_);
+
   datastore().make<RobotState>(ROBOT_STATE_KEY, RobotState::Homing);
 
   ros_node_ = mc_rtc::ROSBridge::get_node_handle();
@@ -110,9 +117,9 @@ MCSVLRController::~MCSVLRController()
 std::shared_ptr<Command> MCSVLRController::takeCommand()
 {
   auto command = std::exchange(received_command_, nullptr);
-  if(!command)
+  if(!command || command->type() != Command::Type::MoveTo)
   {
-    return nullptr;
+    return command;
   }
   if(!motion_bounds_)
   {
@@ -126,6 +133,11 @@ std::shared_ptr<Command> MCSVLRController::takeCommand()
     return nullptr;
   }
   return command;
+}
+
+void MCSVLRController::endBatch(std::shared_ptr<Command> command)
+{
+  end_batch_command_ = std::move(command);
 }
 
 bool MCSVLRController::run()
@@ -145,6 +157,12 @@ bool MCSVLRController::run()
   if(auto command = std::exchange(received_command_, nullptr))
   {
     command->finish(Command::Result::REJECTED, rejectionReason(robot_state));
+  }
+
+  if(end_batch_command_ && robot_state == RobotState::Ready)
+  {
+    mc_rtc::log::info("[MCSVLRController] The robot is home: the batch has ended");
+    std::exchange(end_batch_command_, nullptr)->finish(Command::Result::REACHED);
   }
 
   if(pose_mutex_.try_lock())

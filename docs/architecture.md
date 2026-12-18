@@ -51,7 +51,7 @@ SVLR ──HTTP POST /send_action──▶ bridge ──/actions_topic (svlr_msg
 
 The gripper is not driven by mc_rtc: the bridge subscribes to the gripper topic and sends the position to the Robotiq over its socket on the robot (port 63352). This holds for both paths.
 
-### Executing an HTTP action
+### Executing an HTTP command
 
 `SVLRAction` holds one `EndEffectorTask` on the controller's `end_effector_frame` (see [Adding a robot](adding-a-robot.md#end-effector-frame)). For each received action:
 
@@ -61,7 +61,7 @@ The gripper is not driven by mc_rtc: the bridge subscribes to the gripper topic 
    - otherwise it publishes `gripper_cmd` on the gripper topic, waits 1.5 s for the gripper to move, and the action is done.
 3. When all actions of the message are done, it publishes `true` on `/end_of_actions`.
 
-Messages received while an action or an MCP command is running are ignored, without any reply. HTTP actions have no time limit and are not checked against the motion bounds: an unreachable target keeps the controller busy until the batch ends.
+Messages received while an HTTP or MCP command is running are ignored, without any reply. HTTP commands have no time limit and are not checked against the motion bounds: an unreachable target keeps the controller busy until the batch ends.
 
 ### HTTP batch lifecycle
 
@@ -163,7 +163,9 @@ The MCP server makes two more outcomes itself, when it gets no result from the c
 - `rejected: the controller is not running`: no action server (or `get_state` service) found within 3 s.
 - `unknown: ...`: the controller went away during the command, or gave no result within the server's own wait (see [Time limits](#time-limits)). The robot state is then unknown: call `get_state`.
 
-A controller that stops is noticed only after about 22 s (ROS 2 discovery), whether it exited cleanly or was killed.
+In simulation, a controller that stopped was noticed only after about 22 s (ROS 2 discovery), whether it exited cleanly or was killed.
+
+The server would also return `rejected: the controller refused the goal` if the controller refused a goal, which it never does.
 
 ### ExecuteCommand and GetState
 
@@ -212,28 +214,29 @@ An MCP batch is open from its first command until `end_batch`, a fallback, or `/
 
 `stop` doesn't end the batch: the next command can follow at once.
 
-If the MCP client disconnects during a `move_to`, the server cancels the goal, the robot holds its position, and the fallback sends it home `batch_idle_timeout` later.
+Currently, if the MCP client disconnects during a `move_to`, the server cancels the goal, the robot holds its position, and the fallback sends it home `batch_idle_timeout` later.
 
 ### Time limits
 
 | Limit | Where | Default | What happens |
 | --- | --- | --- | --- |
-| `command_timeout` | controller configuration | 30 s | A `move_to` that hasn't arrived ends as `timeout`; the robot holds its position and accepts the next command. HTTP actions have no limit. |
+| `command_timeout` | controller configuration | 30 s | A `move_to` that hasn't arrived ends as `timeout`; the robot holds its position and accepts the next command. HTTP commands have no limit. |
 | `batch_idle_timeout` | controller configuration | 60 s | An open MCP batch with no command running for this long ends: the robot goes home. |
 | `COMMAND_TIMEOUT` | `scripts/svlr_mcp_server.py` | 40 s | The server stops waiting for a `move_to` or `set_gripper` result, returns `unknown`, and cancels a `move_to`. |
+| `STOP_TIMEOUT` | `scripts/svlr_mcp_server.py` | 3 s | `stop` stops waiting for the cancelled commands to end and returns `unknown`. |
 | `END_BATCH_TIMEOUT` | `scripts/svlr_mcp_server.py` | 60 s | The server stops waiting for `end_batch` and returns `unknown`. The controller has no time limit on homing, so the goal stays active. |
 
 `COMMAND_TIMEOUT` must stay above `command_timeout`, so that the controller's `timeout` arrives before the server gives up. Currently the server's two waits are hardcoded and not read from the controller configuration: raising `command_timeout` above 40 s makes `move_to` return `unknown` instead of `timeout`. The `end_batch` tool description also states the 60 s fallback default, whatever `batch_idle_timeout` is set to.
 
 ### Motion bounds
 
-`motion_bounds` (`min` and `max`, each `[x, y, z]`) in `etc/MCSVLRController.in.yaml` is a box, in the robot base frame, that every `move_to` target must lie in. A target outside it is rejected, never moved to the nearest allowed point. Without the key, every `move_to` is rejected (and the controller warns at startup). It applies to `move_to` only: HTTP actions are not checked.
+`motion_bounds` (`min` and `max`, each `[x, y, z]`) in `etc/MCSVLRController.in.yaml` is a box, in the robot base frame, that every `move_to` target must lie in. A target outside it is rejected, never moved to the nearest allowed point. Without the key, every `move_to` is rejected (and the controller warns at startup). It applies to `move_to` only: HTTP commands are not checked.
 
-The committed values, min `[-0.75, -0.40, 0.25]` and max `[-0.25, 0.40, 0.75]`, are cautious values for simulation around the home position (about `(-0.50, 0.13, 0.59)`); z ≥ 0.25 keeps the fingertips about 3 cm above z = 0. **They are not measured on a real table: measure them on the real table before any real-robot run.**
+The committed values are cautious values for simulation, chosen around the home position; their lower z keeps the fingertips a few centimetres above z = 0. **They are not measured on a real table: measure them on the real table before any real-robot run.**
 
-### stop
+### `stop`
 
-`stop` cancels the `move_to` calls that this server process is waiting for, including one whose goal is still being sent, and returns once they have ended. The cancelled `move_to` fails as `cancelled`; the robot holds its position.
+`stop` cancels the `move_to` calls that this server process is waiting for, including one whose goal is still being sent, and returns once they have ended, or fails with `unknown: the command did not stop within 3 s` (`STOP_TIMEOUT`). The cancelled `move_to` fails as `cancelled`; the robot holds its position.
 
 - It doesn't cancel `set_gripper` or `end_batch`: the controller refuses those cancels.
 - It doesn't see commands from another MCP server process, the `ros2` command line or the HTTP path.
@@ -245,9 +248,9 @@ The committed values, min `[-0.75, -0.40, 0.25]` and max `[-0.25, 0.40, 0.75]`, 
 
 Use **one client per batch**. Nothing reserves the robot for one client: two MCP clients, or an MCP client and SVLR over HTTP, can interleave commands. The controller still runs one command at a time, but:
 
-- an HTTP action sent while an MCP command runs is dropped: the controller never publishes `/end_of_actions` for it;
-- an MCP command sent while an HTTP action runs is rejected as busy;
-- the bridge's `/svlr/batch_done` ends a running `move_to` as `cancelled: the batch ended`, and a `set_gripper` waiting out its 1.5 s as `sent`, and sends the robot home. This happens if an MCP command starts within 1 s of the last HTTP action;
+- an HTTP command sent while an MCP command runs is dropped: the controller never publishes `/end_of_actions` for it;
+- an MCP command sent while an HTTP command runs is rejected as busy;
+- the bridge's `/svlr/batch_done` ends a running `move_to` as `cancelled: the batch ended`, and a `set_gripper` waiting out its 1.5 s as `sent`, and sends the robot home. This happens if an MCP command starts within 1 s of the last HTTP command;
 - one client's `end_batch` sends the robot home in the middle of the other's batch.
 
 ### Current limitations
@@ -257,6 +260,9 @@ Use **one client per batch**. Nothing reserves the robot for one client: two MCP
 - `get_state` doesn't report the gripper.
 - `end_batch` has no time limit in the controller: if homing never completes, the server returns `unknown` after 60 s and the goal stays active.
 - `/svlr/batch_done` from the bridge cancels a running MCP command.
+- A client that disconnects during `move_to` makes the server cancel the goal (tested once in simulation); a disconnect during `set_gripper` or `end_batch` cancels nothing.
+- The outcomes made by the server itself (`rejected: the controller is not running`, `unknown: ...`) are provisional names.
+- Motion bounds apply to `move_to` only, while `GLOSSARY.md` defines them for every commanded end-effector position.
 
 ## Configuration
 
@@ -274,7 +280,7 @@ Keys of `etc/MCSVLRController.in.yaml` used by the controller:
 | Name | Kind | Type | From → to |
 | --- | --- | --- | --- |
 | `/actions_topic` | topic | `svlr_msgs/Actions` | bridge → `SVLR::Actions` |
-| `/end_of_actions` | topic | `std_msgs/Bool` | `SVLR::Actions` → bridge (HTTP actions only) |
+| `/end_of_actions` | topic | `std_msgs/Bool` | `SVLR::Actions` → bridge (HTTP commands only) |
 | `/current_pose` | topic | `geometry_msgs/Pose` | controller → bridge |
 | `/svlr/batch_done` | topic | `std_msgs/Bool` | bridge → `SVLR::Actions` |
 | `/ur_controller/gripperCmd` | topic | `std_msgs/Int16` | `SVLR::Actions` → bridge (Robotiq), both paths |

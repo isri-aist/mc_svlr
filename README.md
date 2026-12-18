@@ -9,7 +9,6 @@ The **example robot profile** is a UR7e arm with a Robotiq gripper and a RealSen
 ## Documentation
 
 - [Architecture](docs/architecture.md): the HTTP and MCP paths into the controller, ROS 2 interfaces, HTTP interface, batch lifecycle.
-- [Architecture: MCP path](docs/architecture.md#mcp-path): the MCP server's tools, results, time limits, motion bounds and current limitations.
 - [Adding a robot](docs/adding-a-robot.md): the mc_svlr side of a robot profile. SVLR's side is in [its own guide](https://github.com/isri-aist/svlr/blob/main/docs/adding-a-robot.md).
 
 ## Quickstart

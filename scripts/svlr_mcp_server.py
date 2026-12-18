@@ -212,6 +212,24 @@ def create_server(controller: ControllerClient) -> MCPServer:
         return await controller.run(goal)
 
     @server.tool()
+    async def set_gripper(opening: float) -> str:
+        """Set the gripper to an opening, in metres: 0.0 is closed, 0.08 fully open, and values between open it partly.
+
+        A partial opening fits into tight spaces, next to another object, where fully open fingers would hit it. The
+        arm does not move.
+
+        Returns "gripper command sent" once the command has been sent and the gripper has had time to move (about
+        1.5 s). It does not say whether the gripper grasped anything: nothing checks where the fingers stopped. Fails
+        with the outcome and the reason otherwise: "rejected" when the robot is not ready (see get_state) or the opening
+        is outside 0.0 to 0.08. stop does not cancel it.
+        """
+        goal = ExecuteCommand.Goal()
+        goal.type = ExecuteCommand.Goal.SET_GRIPPER
+        goal.opening = opening
+        await controller.run(goal, stoppable=False)
+        return "gripper command sent"
+
+    @server.tool()
     async def stop() -> str:
         """Stop the running move_to: the robot holds its position, and that move_to fails as "cancelled".
 

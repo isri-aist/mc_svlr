@@ -117,6 +117,13 @@ MCSVLRController::~MCSVLRController()
 std::shared_ptr<Command> MCSVLRController::takeCommand()
 {
   auto command = std::exchange(received_command_, nullptr);
+  if(command && command->type() == Command::Type::SetGripper && !command->openingInRange())
+  {
+    command->finish(
+        Command::Result::REJECTED,
+        fmt::format("opening outside the range (0.0 closed to {} open, in metres)", Command::max_gripper_opening));
+    return nullptr;
+  }
   if(!command || command->type() != Command::Type::MoveTo)
   {
     return command;

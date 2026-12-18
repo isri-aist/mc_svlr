@@ -90,9 +90,22 @@ void CommandServer::acceptGoal(const std::shared_ptr<GoalHandle> & handle)
 {
   const auto & goal = *handle->get_goal();
   const Eigen::Vector3d position(goal.position.x, goal.position.y, goal.position.z);
-  const bool known_type = goal.type == ExecuteCommand::Goal::MOVE_TO || goal.type == ExecuteCommand::Goal::END_BATCH;
-  const auto type = goal.type == ExecuteCommand::Goal::END_BATCH ? Command::Type::EndBatch : Command::Type::MoveTo;
-  auto command = std::make_shared<Command>(type, position);
+  bool known_type = true;
+  auto type = Command::Type::MoveTo;
+  switch(goal.type)
+  {
+    case ExecuteCommand::Goal::MOVE_TO:
+      break;
+    case ExecuteCommand::Goal::END_BATCH:
+      type = Command::Type::EndBatch;
+      break;
+    case ExecuteCommand::Goal::SET_GRIPPER:
+      type = Command::Type::SetGripper;
+      break;
+    default:
+      known_type = false;
+  }
+  auto command = std::make_shared<Command>(type, position, goal.opening);
   active_goals_.push_back({handle, command});
   if(!known_type)
   {
@@ -109,8 +122,8 @@ rclcpp_action::CancelResponse CommandServer::cancelGoal(const std::shared_ptr<Go
 {
   for(const auto & goal : active_goals_)
   {
-    // Homing can't be stopped
-    if(goal.handle == handle && goal.command->type() != Command::Type::EndBatch)
+    // Only a motion can be stopped: neither homing nor a gripper command that was sent
+    if(goal.handle == handle && goal.command->type() == Command::Type::MoveTo)
     {
       goal.command->requestCancel();
       return rclcpp_action::CancelResponse::ACCEPT;
@@ -129,7 +142,7 @@ void CommandServer::publishUpdates()
       auto result = std::make_shared<ExecuteCommand::Result>();
       result->outcome = command.outcome();
       result->reason = command.reason();
-      if(result->outcome == ExecuteCommand::Result::REACHED)
+      if(result->outcome == ExecuteCommand::Result::REACHED || result->outcome == ExecuteCommand::Result::SENT)
       {
         it->handle->succeed(result);
       }

@@ -71,6 +71,9 @@ private:
   double distanceToTarget(const mc_control::fsm::Controller & ctl) const;
   // A target is reached within this distance, in metres
   static constexpr double position_tolerance_ = 4e-3;
+  // A SetGripper command ends this long after the gripper command is published, in seconds: the time that the HTTP path
+  // waits for the gripper to move
+  static constexpr double gripper_move_time_ = 1.5;
 
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr batch_done_sub_;
   std::atomic<bool> batch_done_{false};

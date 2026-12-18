@@ -104,6 +104,12 @@ async def check_blocked_before_start(client: Client) -> None:
         result.is_error and "rejected: not started" in text(result),
         text(result),
     )
+    result = await client.call_tool("set_gripper", {"opening": 0.0})
+    check(
+        "a gripper command before the start is rejected as not started",
+        result.is_error and "rejected: not started" in text(result),
+        text(result),
+    )
 
 
 async def check_moves(client: Client) -> dict[str, float]:
@@ -150,6 +156,37 @@ async def check_outside_bounds(client: Client) -> None:
     moved = distance(before, after["position"])
     check(
         "the robot does not move after a move outside the motion bounds",
+        moved < HOLD_TOLERANCE and after["state"] == "ready",
+        f"{moved * 1000:.1f} mm, {after['state']}",
+    )
+
+
+async def check_gripper(client: Client) -> None:
+    """set_gripper: fully open, partly open and closed are sent, and the arm does not move. Out of range is rejected.
+
+    The simulation has no gripper: only the result is checked, not where the fingers go.
+    """
+    await asyncio.sleep(SETTLE_TIME)
+    before = (await get_state(client))["position"]
+    for opening, name in ((0.08, "fully open"), (0.03, "partly open"), (0.0, "closed")):
+        result = await client.call_tool("set_gripper", {"opening": opening})
+        check(
+            f"set_gripper {opening} ({name}) is sent",
+            not result.is_error and text(result) == "gripper command sent",
+            text(result),
+        )
+    for opening in (0.1, -0.01):
+        result = await client.call_tool("set_gripper", {"opening": opening})
+        check(
+            f"set_gripper {opening} is rejected as out of range",
+            result.is_error and "rejected: opening outside the range" in text(result),
+            text(result),
+        )
+
+    after = await get_state(client)
+    moved = distance(before, after["position"])
+    check(
+        "the arm does not move during set_gripper",
         moved < HOLD_TOLERANCE and after["state"] == "ready",
         f"{moved * 1000:.1f} mm, {after['state']}",
     )
@@ -292,6 +329,7 @@ async def run_checks(client: Client) -> None:
 
     home = await check_moves(client)
     await check_outside_bounds(client)
+    await check_gripper(client)
     await check_timeout(client)
     await check_stop(client)
     await check_pause(client)

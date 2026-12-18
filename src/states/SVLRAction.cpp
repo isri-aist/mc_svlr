@@ -122,9 +122,21 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
       batch_open_ = true;
       running_actions_ = true;
       command_time_ = 0.0;
-      // Keep the current orientation
-      gripper_pose_w = sva::PTransformd(ctl.robot().frame(frame_).position().rotation(), command_->position());
-      end_effector_task_->set_ef_pose(gripper_pose_w);
+      if(command_->type() == Command::Type::SetGripper)
+      {
+        // The arm keeps its target. Published at once, as /end_of_actions is: publishing doesn't wait for subscribers.
+        std_msgs::msg::Int16 gripper_command;
+        gripper_command.data = command_->gripperRawPosition();
+        mc_rtc::log::info("[{}] Gripper command: opening {} m, raw position {}", name(), command_->opening(),
+                          gripper_command.data);
+        gripper_cmd_pub->publish(gripper_command);
+      }
+      else
+      {
+        // Keep the current orientation
+        gripper_pose_w = sva::PTransformd(ctl.robot().frame(frame_).position().rotation(), command_->position());
+        end_effector_task_->set_ef_pose(gripper_pose_w);
+      }
     }
   }
 
@@ -222,9 +234,20 @@ double SVLRAction::distanceToTarget(const mc_control::fsm::Controller & ctl) con
 
 void SVLRAction::runCommand(MCSVLRController & ctl)
 {
+  command_time_ += ctl.timeStep;
+  if(command_->type() == Command::Type::SetGripper)
+  {
+    // Nothing reports where the fingers stopped: wait as the HTTP path does, so that the next command doesn't start
+    // before the gripper has moved
+    if(command_time_ >= gripper_move_time_)
+    {
+      endCommand(Command::Result::SENT);
+    }
+    return;
+  }
+
   const double distance = distanceToTarget(ctl);
   command_->setRemainingDistance(distance);
-  command_time_ += ctl.timeStep;
 
   if(distance < position_tolerance_)
   {
@@ -261,7 +284,12 @@ void SVLRAction::endCommand(const std::string & outcome, const std::string & rea
 
 void SVLRAction::teardown(mc_control::fsm::Controller & ctl_)
 {
-  if(command_)
+  if(command_ && command_->type() == Command::Type::SetGripper)
+  {
+    // Already published: the gripper moves anyway
+    endCommand(Command::Result::SENT);
+  }
+  else if(command_)
   {
     command_->finish(Command::Result::CANCELLED, "the batch ended");
     command_.reset();

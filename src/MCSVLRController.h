@@ -33,8 +33,9 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
   /** Take the command received in this iteration, or nullptr. The caller must finish it.
    *
    * For the FSM state that executes commands, when it is ready for one. A MoveTo command outside the motion bounds, or
-   * any MoveTo command when no motion bounds are configured, is rejected here and not returned. A command that no state
-   * takes is rejected at the end of the iteration, with a reason that depends on the reported RobotState.
+   * any MoveTo command when no motion bounds are configured, is rejected here and not returned, and so is a SetGripper
+   * command whose opening is out of range. A command that no state takes is rejected at the end of the iteration, with
+   * a reason that depends on the reported RobotState.
    */
   std::shared_ptr<Command> takeCommand();
 

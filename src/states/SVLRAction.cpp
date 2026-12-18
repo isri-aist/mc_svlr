@@ -171,7 +171,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
                 {
                   gripper_cmd_pub->publish(gripperCommand);
 
-                  std::this_thread::sleep_for(std::chrono::milliseconds(1500));
+                  std::this_thread::sleep_for(std::chrono::duration<double>(gripper_move_time_));
 
                   gripper_moved_ = true;
                   action_counter_++;

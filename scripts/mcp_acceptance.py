@@ -107,7 +107,7 @@ async def check_blocked_before_start(client: Client) -> None:
 
 
 async def check_moves(client: Client) -> dict[str, float]:
-    """Returns the home position: where the flange is once the robot is first ready."""
+    """Check 2, with moves only. Returns the home position: where the flange is once the robot is first ready."""
     state = await wait_until_ready(client)
     check("get_state reports ready once the robot is home", state == "ready", state)
     home = (await get_state(client))["position"]

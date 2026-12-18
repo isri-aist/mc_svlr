@@ -40,7 +40,7 @@ struct MCSVLRController_DLLAPI MCSVLRController : public mc_control::fsm::Contro
 
   /** For the FSM state that executes commands, when it takes an EndBatch command and sends the robot home. The command
    * ends as reached once an FSM state reports RobotState::Ready again, that is once the robot is home. */
-  void endBatch(std::shared_ptr<Command> command);
+  void finishWhenHome(std::shared_ptr<Command> command);
 
   float stiffness_ = 75.0;
   float damping_ = 100.0;

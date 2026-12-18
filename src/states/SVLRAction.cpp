@@ -113,7 +113,7 @@ bool SVLRAction::run(mc_control::fsm::Controller & ctl_)
     if(command_ && command_->type() == Command::Type::EndBatch)
     {
       mc_rtc::log::info("[{}] The client ended the batch, going home", name());
-      ctl.endBatch(std::exchange(command_, nullptr));
+      ctl.finishWhenHome(std::exchange(command_, nullptr));
       output("BatchDone");
       return true;
     }

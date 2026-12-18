@@ -81,6 +81,7 @@ class ControllerClient:
         """Run a command until it ends. Returns its outcome, or raises a ToolError with the outcome and the reason.
 
         A stoppable command is cancelled by stop(), and when the server gives up on it or the MCP request is cancelled.
+        The controller refuses to cancel end_batch: homing cannot be stopped.
         """
         is_ready = self._action_client.server_is_ready
         await self._find_controller(is_ready)
@@ -91,9 +92,9 @@ class ControllerClient:
             + (", the server asked it to stop the command" if stoppable else "")
         )
         sent = self._action_client.send_goal_async(goal)
-        # Listed while it is sent too, so that stop() sees it
-        running = self._running if stoppable else []
-        running.append(sent)
+        if stoppable:
+            # Listed while it is sent too, so that stop() sees it
+            self._running.append(sent)
         goal_handle: ClientGoalHandle | None = None
         try:
             goal_handle = await self._wait(sent, is_ready, deadline, timeout_error)
@@ -109,7 +110,8 @@ class ControllerClient:
                 goal_handle.cancel_goal_async()
             raise
         finally:
-            running.remove(sent)
+            if stoppable:
+                self._running.remove(sent)
 
         result = response.result
         if result.outcome not in SUCCESSFUL_OUTCOMES:

@@ -135,7 +135,7 @@ std::shared_ptr<Command> MCSVLRController::takeCommand()
   return command;
 }
 
-void MCSVLRController::endBatch(std::shared_ptr<Command> command)
+void MCSVLRController::finishWhenHome(std::shared_ptr<Command> command)
 {
   end_batch_command_ = std::move(command);
 }
